@@ -83,19 +83,31 @@ try {
       assert.ok(afterHiccup.ok, `a transient renew failure must not cost the window its own activity (${JSON.stringify(afterHiccup)})`);
       await beating.release(sender(7), { name: 'project', token: afterHiccup.token });
       // A real loss still counts: another owner's token in the lease file is never adopted.
-      const file = path.join(lockDir, 'project.json');
-      const record = JSON.parse(await fs.readFile(file, 'utf8'));
+      const record = await leases.inspect(lockDir, 'project');
       // The heartbeat REPORTS the loss the beat it sees the foreign token; wait for that report rather than
       // a fixed 120 ms (a renew is a bakery round trip on disk — the Windows runner needs longer than that).
-      const seen = new Promise<void>(resolve => {
-        const original = console.error;
-        console.error = (...args: unknown[]) => { original(...args); if (String(args[0]).includes('another owner holds it now')) { console.error = original; resolve(); } };
-      });
-      await fs.writeFile(file, JSON.stringify({ ...record, token: 'someone-else', client: 'agent' }));
-      await Promise.race([seen, new Promise((_, reject) => setTimeout(() => reject(new Error('the heartbeat never saw the foreign token')), ARBITRATION_DEADLINE * 2))]);
-      const stolen = await beating.acquire(sender(7), { name: 'project', expectedRoot: root });
-      assert.equal(stolen.ok, false, 'a lease another owner holds is not adopted by the heartbeat');
-      await fs.rm(file);
+      const original = console.error;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const seen = new Promise<void>(resolve => {
+          console.error = (...args: unknown[]) => { original(...args); if (String(args[0]).includes('another owner holds it now')) resolve(); };
+        });
+        // Both steps arbitrate with a renewal already in flight. A raw write here can be
+        // overwritten by a heartbeat that read the old token before the fixture wrote its new one.
+        assert.ok(await leases.release(record));
+        const foreign = await leases.acquire(lockDir, 'project', 'agent');
+        assert.ok(foreign.ok);
+        await Promise.race([seen, new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('the heartbeat never reported the lost lease')), ARBITRATION_DEADLINE * 2);
+        })]);
+        const stolen = await beating.acquire(sender(7), { name: 'project', expectedRoot: root });
+        assert.equal(stolen.ok, false, 'a lease another owner holds is not adopted by the heartbeat');
+        assert.equal(stolen.heldBy, 'agent');
+        assert.ok(await leases.release(foreign.lease));
+      } finally {
+        clearTimeout(timer);
+        console.error = original;
+      }
     } finally { await beating.releaseAll(); }
   }
   {

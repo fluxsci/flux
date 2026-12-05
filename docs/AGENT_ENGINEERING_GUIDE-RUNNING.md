@@ -6540,13 +6540,12 @@ outside this PNG packaging change.
   pose between is presented, and every cue of the corpus reads 0.0. Verdicts on the 217 cues are unchanged.
   Reproduce a hosted-runner reading of a frame gate here with `taskset -c 0,1` beside four to six busy loops pinned
   to the same CPUs; a reading that takes several discrete values there is a race in the MEASUREMENT.
-  **Not closed:** one camera POST CHANGE (103.2, Linux, 11-21) and camera END SNAPs on Windows (11-08; again on the
-  tagged v0.4.0 commit, 11-23: `camera#3-3` 43.9 and `camera#4-4` 149.7 in the 2 ms window, green one push earlier) did not
-  reproduce in the gate's own sequence (the old run under load: 0 of 40 camera cue readings; 0 of 70 direct camera
-  landings changed after they were judged, down to one CPU with five busy loops). A COLD jump to a new zoom does draw stale tiles for more frames than `presented()` waits (39.8, settled
-  thirty frames later), so that is the lead. `--run-all-compositor-stages-before-draw` removes it by construction and
-  must NOT be used: `Page.captureScreenshot` then deadlocks in 9 of 20 fresh starts (Chrome 158, new headless; 0 of
-  20 without it), each one a 180 s protocol timeout. (8) A crisp edge leaving the pixel grid reads 9.3 then 0.0 on the first-changed-frame rule: read raw
+  **Await the player's camera raster before sampling a seek.** A paused seek schedules its camera re-bake on an
+  idle timer. On three cold zooms in the camera corpus, two successive captures agreed byte for byte, then differed
+  from the settled pose by 154, 620 and 322 units. The seek sweep now awaits the exported player's `settleRaster()`
+  before its screenshot stability check, for both a direct seek and the in-order run. Real-time playback is still
+  measured by the separate presented-frame gate. Avoid `--run-all-compositor-stages-before-draw` here:
+  `Page.captureScreenshot` deadlocked in 9 of 20 fresh starts with it (Chrome 158, new headless). (8) A crisp edge leaving the pixel grid reads 9.3 then 0.0 on the first-changed-frame rule: read raw
   sequences (`DEAD=0`, `DUMP=` / `DUMPALL=1` on `slide-settle-realtime.mts`) before calling it a pop; compare
   two primitives on the GPU (an offscreen harness drawing the same geometry both ways, F1's scratch
   `raster_compare.cjs`) before choosing a representation.
@@ -14389,3 +14388,6 @@ order; an image entry's fields have one order in the export payload; an image's 
 - **Re-running a failed job after the tag is safe once `release.yml`'s `ci-green` job has passed.** Before that, a re-run puts the run back in progress and the release build waits for it.
 - **The release dry run (`gh workflow run release.yml --ref main`) needs the owner's say-so in the same message**; an earlier instruction to "get everything ready" did not cover it.
 **Gates:** pure tier 516/516 locally on the tagged commit; ci.yml `test` and `ui-gate` green; release dry run and the tag build green on all three installers.
+
+### 2026-12-05 — Synchronize the camera and lease CI checks (Codex, CI repair)
+**Work:** The slide seek sweep awaits pending camera raster work before it samples pixels (§9). The lease gate now releases and acquires the replacement owner through filesystem arbitration, so an in-flight renewal cannot undo its simulated takeover.
