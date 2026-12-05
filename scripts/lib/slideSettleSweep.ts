@@ -141,7 +141,7 @@ export async function openDeck(browser: import("puppeteer-core").Browser, payloa
   return { page, k: cam.w / payload.deck.stage.width, clip: { x: cam.x, y: cam.y, width: cam.w, height: cam.h }, close: () => page.close() };
 }
 
-type Hook = { seek(s: number, b: number, t: number, from?: number): void; state(): { duration: number } };
+type Hook = { seek(s: number, b: number, t: number, from?: number): void; state(): { duration: number }; settleRaster(): Promise<void> };
 /** Every cue a click plays, in order: a click beat and its with-previous followers; step zero when it animates. */
 export function cuesOf(slide: Slide): { from: number; to: number }[] {
   const out: { from: number; to: number }[] = [];
@@ -189,12 +189,11 @@ export async function sweepDeck(sp: SweepPage, payload: SweepPayload, opts: Swee
   // the reference desk; a slower host (the hosted runner's SwiftShader) presents a seek's last effects —
   // a many-node stagger's landing, the camera's early bake — a frame or two later, and judging the first
   // frame there read a landing late (POST CHANGE) or a bake as a step (END SNAP). Bounded: STABLE_FRAMES.
-  // Two agreeing frames say the PAGE has stopped changing; they do not prove the RASTER has caught up (a cold
-  // jump to a new camera zoom can draw the previous zoom's tiles for more frames than that, and those frames
-  // agree with each other). The sweep reaches every landing through its neighbouring poses, which is why this
-  // has been enough; `--run-all-compositor-stages-before-draw` would close it by construction but deadlocks
-  // Page.captureScreenshot in new headless Chrome (9 of 20 fresh starts, Chrome 158, 2026-11-22): do not use it.
+  // A paused seek schedules the camera raster update on an idle timer. Two identical screenshots can
+  // both precede that update. Flush the player's pending raster work before comparing presented frames,
+  // including after the single-task run below. An unchanged camera has no raster work to wait for.
   const presented = async () => {
+    await page.evaluate(() => (window as unknown as { fluxDeck: Hook }).fluxDeck.settleRaster());
     await settle(); let prev = await shot();
     for (let i = 0; i < STABLE_FRAMES; i++) { await settle(); const next = await shot(); if (same(prev, next)) return next; prev = next; }
     return prev;
