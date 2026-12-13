@@ -72,7 +72,10 @@ export async function launch({ width = 1440, height = 900 } = {}) {
     // Use the real display clock for compositor/performance investigations.
     // Functional CI remains headless unless explicitly requested.
     headless: process.env.FLUX_HEADFUL === "1" ? false : "new",
-    args: ["--no-sandbox", `--window-size=${width},${height}`, "--force-device-scale-factor=1"],
+    // Chrome 159 stopped falling back to SwiftShader on its own: without a GPU (headless, CI
+    // runners) WebGL2 is simply absent, and every model3d/fluximg gate fails. The flag only
+    // permits the software fallback; a real GPU is still used when Chrome has one.
+    args: ["--no-sandbox", "--enable-unsafe-swiftshader", `--window-size=${width},${height}`, "--force-device-scale-factor=1"],
     defaultViewport: { width, height },
   });
   // Windows holds a just-closed Chromium's Crashpad metrics file open for a

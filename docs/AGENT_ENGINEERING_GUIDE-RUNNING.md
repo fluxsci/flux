@@ -14391,3 +14391,9 @@ order; an image entry's fields have one order in the export payload; an image's 
 
 ### 2026-12-05 — Synchronize the camera and lease CI checks (Codex, CI repair)
 **Work:** The slide seek sweep awaits pending camera raster work before it samples pixels (§9). The lease gate now releases and acquires the replacement owner through filesystem arbitration, so an in-flight renewal cannot undo its simulated takeover.
+
+### 2026-12-13 — Headless Chrome 159 has no WebGL without a flag (Claude Opus 5.5, `main`)
+**Work:** After Chrome updated from 158 to 159 on this machine, the pure tier was 507/516: all nine browser gates that need WebGL2 (`verify-model3d-*-browser`, `verify-slide-model3d-*`, `verify-fluximg-gl`, `verify-fluximg-slide-*`) failed with "WebGL2 is unavailable" (`chrome://gpu` reported `gl=disabled,angle=none`). `scripts/lib/driver.mjs` `launch()` now passes `--enable-unsafe-swiftshader`.
+**Learnings:**
+- **Chrome 159 no longer falls back to SwiftShader on its own.** Headless Chrome on a machine or runner without a usable GPU has no WebGL at all unless `--enable-unsafe-swiftshader` is on argv; with it, WebGL2 reports the SwiftShader renderer. The flag only permits the fallback, so a headful run on a real GPU keeps the hardware renderer. CI installs `stable` each run, so it would hit the same wall (its last run, 2026-12-05, predates 159). Any new script that launches Chrome itself rather than through `driver.mjs` and needs WebGL must pass the flag too.
+**Gates:** the nine gates pass again; full pure tier rerun after the change.
