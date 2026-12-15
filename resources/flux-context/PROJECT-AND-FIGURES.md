@@ -84,11 +84,11 @@ plot (an open viewer live-refreshes as you write files); `list-dissections [plot
 it headless. When you finish an analysis, dropping the per-subject/per-condition panels behind
 each summary plot into its dissection folder is a cheap, high-value habit.
 
-**Lighttable collections — exploratory image sets:** `plots/_lighttable/<collection>/` is the
-home for image-set triage batches (a parameter sweep, one image per cell/condition — the
-Lighttable companion app's folder-of-subfolders layout). Write them there rather than loose in
-`plots/`: `_lighttable` is the second RESERVED name, so a batch of ten thousand triage PNGs
-never pollutes the importer's search or the project watcher.
+**Exploratory image sets.** Write each batch to `plots/_lighttable/<collection>/`, never
+loose in `plots/`. Use one subfolder per variant and one image per item, with the same filenames
+in each subfolder. This reserved folder keeps large sweeps out of ordinary
+plot searches and the project watcher. You can open the collection in
+Lighttable, a separate image viewer.
 
 Both reserved folders stay reachable on purpose: in the importer the user types `_` to list
 them, Enter to go in, and searching then applies only inside that folder. Reserved means out

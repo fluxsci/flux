@@ -641,17 +641,9 @@ async function installLaunchers(events = [], options = {}) {
   return { launcher: runtime.cli, owner: launcherOwnerSync(runtime.cli) };
 }
 
-/** The Lighttable sidecar dir ({{LIGHTTABLE_DIR}}): resolved when this install is
- *  a source checkout; a generic literal otherwise (packaged installs don't carry
- *  the sidecar — the stock doc tells agents to check existence first). */
-function resolveLighttableDirSync() {
-  const candidate = path.join(path.resolve(__dirname, ".."), "lighttable");
-  return fsSync.existsSync(candidate) ? candidate : "<flux-repo>/lighttable";
-}
-
 /** The Flux source checkout ({{FLUX_REPO}}): resolved when this install IS one
  *  (marker: flux-cli.ts at the root); a generic literal otherwise. Stock docs
- *  use it for repo-only references (docs/, the sidecar) with a check-first note. */
+ *  use it for source-only references such as docs/ with a check-first note. */
 function resolveRepoDirSync() {
   const candidate = path.resolve(__dirname, "..");
   return fsSync.existsSync(path.join(candidate, "flux-cli.ts")) ? candidate : "<flux-repo>";
@@ -665,7 +657,7 @@ function quotedPathsIn(cmd) {
 
 /** True when a PREVIOUSLY STAMPED cli command names a path that no longer
  *  exists — the checkout (or app) it was baked from has moved or been deleted,
- *  so every {{FLUX_CLI}}/{{FLUX_REPO}}/{{LIGHTTABLE_DIR}} substitution already
+ *  so every {{FLUX_CLI}}/{{FLUX_REPO}} substitution already
  *  written into the synced FluxContext docs is dangling and must be redone.
  *
  *  Deliberately NOT "differs from what we resolve today": a source checkout and
@@ -710,7 +702,6 @@ function renderFluxContextFiles(cli) {
   return Object.fromEntries(Object.entries(FLUX_CONTEXT_FILES).map(([name, text]) => [name, text
     .replaceAll("{{FLUX_CLI}}", docCli)
     .replaceAll("{{FLUX_MCP}}", `${shellQuote(docCli)} mcp`)
-    .replaceAll("{{LIGHTTABLE_DIR}}", resolveLighttableDirSync())
     .replaceAll("{{FLUX_REPO}}", resolveRepoDirSync())]));
 }
 

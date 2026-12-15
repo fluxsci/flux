@@ -3,8 +3,6 @@
   // small set the shell needs; we can adopt the lucide-svelte package later.
   export const ICONS: Record<string, string> = {
     home: '<path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-    lighttable:
-      '<rect width="18" height="14" x="3" y="3" rx="2"/><path d="M4 21h1"/><path d="M9 21h1"/><path d="M14 21h1"/><path d="M19 21h1"/>',
     // ---- mode icons (2026-11 redesign) ----
     // Each has its own outline and its own accent palette: neutral structure in
     // currentColor, colour (the --icon-* tokens in styles/tokens.css) only on the

@@ -94,9 +94,9 @@ A Flux project is a plain folder whose marker is `project.json`. Here is the can
   you own, not only inside the app's `fig/assets/` copy. Three names are reserved, all starting
   with `_`: `plots/_dissections/` holds each plot's
   [companion material](../concepts/dissections.qmd) (the **D** key in the figure editor views
-  it); `plots/_lighttable/` is where [Lighttable](../lighttable.qmd) collections belong —
-  the sweeps and per-cell batches you triage before choosing a panel; and `plots/_videos/`
-  holds video clips for slides. Companion collections stay out of an
+  it). `plots/_lighttable/` holds exploratory image sets you can open in
+  Lighttable, a separate application.
+  `plots/_videos/` holds video clips for slides. Reserved folders stay out of an
   ordinary plot-importer search, however many thousands of images they hold; type **`_`** in
   the importer to list them and **Enter** to search inside one.
 - **3D fluxplots** keep the source GLB and its `.fluxplot.json` beside each other in `plots/`.

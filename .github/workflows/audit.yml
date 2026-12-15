@@ -1,15 +1,8 @@
 name: audit
 
-# Weekly dependency-advisory sweep across BOTH trees (root + the lighttable
-# sidecar, which has its own lockfile). Deliberately NOT a per-PR gate: on a
-# small team an advisory published overnight would block unrelated work, with no
-# reviewer able to act on it. The blocking check lives where it matters — step 2
-# of `npm run release:check`, which runs before a version tag, i.e. before
-# anything reaches users. This job is the early-warning half: it opens (or
-# updates) one issue so advisories are visible between releases.
-#
-# Context: main carried 13 advisories (9 high) with nothing watching, found only
-# because someone ran `npm audit fix` by hand.
+# Weekly check of the committed lockfile. Open or update one issue for
+# high or critical findings, or if the registry result could not be read.
+# Release checks still block on advisories before a version is tagged.
 
 on:
   schedule:
@@ -34,40 +27,36 @@ jobs:
           node-version: "22"
           cache: npm
 
-      # `npm audit` needs only the lockfile, so skip installing either tree.
+      # `npm audit` needs only the lockfile, so skip installation.
       # --audit-level=high sets the exit code; we read the JSON counts instead so
       # a registry outage is distinguishable from a clean result.
-      - name: Audit both trees
+      - name: Audit the lockfile
         id: audit
         # Explicitly bash: the `set -- $counts` split relies on word splitting,
         # which zsh does not do (this bit the author testing locally).
         shell: bash
         run: |
           set -uo pipefail
-          report=""
-          blocking=0
-          for tree in . lighttable; do
-            out="$(cd "$tree" && npm audit --audit-level=high --json 2>/dev/null || true)"
-            counts="$(node -e '
-              let s="";
-              process.stdin.on("data", d => s += d).on("end", () => {
-                try {
-                  const v = JSON.parse(s).metadata?.vulnerabilities;
-                  if (!v) return console.log("ERROR");
-                  console.log([v.critical||0, v.high||0, v.moderate||0, v.low||0].join(" "));
-                } catch { console.log("ERROR"); }
-              });
-            ' <<< "$out")"
-            if [ "$counts" = "ERROR" ]; then
-              report="${report}- \`${tree}\`: **npm audit failed** (registry error or unparseable output)"$'\n'
-              blocking=$((blocking + 1))
-              continue
-            fi
+          out="$(npm audit --audit-level=high --json 2>/dev/null || true)"
+          counts="$(node -e '
+            let s="";
+            process.stdin.on("data", d => s += d).on("end", () => {
+              try {
+                const v = JSON.parse(s).metadata?.vulnerabilities;
+                if (!v) return console.log("ERROR");
+                console.log([v.critical||0, v.high||0, v.moderate||0, v.low||0].join(" "));
+              } catch { console.log("ERROR"); }
+            });
+          ' <<< "$out")"
+          if [ "$counts" = "ERROR" ]; then
+            report="**npm audit failed** (registry error or unparseable output)"
+            blocking=1
+          else
             set -- $counts
             crit=$1; high=$2; mod=$3; low=$4
-            report="${report}- \`${tree}\`: ${crit} critical, ${high} high, ${mod} moderate, ${low} low"$'\n'
-            blocking=$((blocking + crit + high))
-          done
+            report="$crit critical, $high high, $mod moderate, $low low"
+            blocking=$((crit + high))
+          fi
           echo "blocking=$blocking" >> "$GITHUB_OUTPUT"
           {
             echo "report<<EOF"
@@ -85,11 +74,11 @@ jobs:
           script: |
             const title = 'Dependency advisories: high/critical present';
             const body = [
-              'The weekly audit found high or critical advisories.',
+              'The weekly dependency audit needs attention.',
               '',
               process.env.REPORT,
               '',
-              'Fix with `npm audit fix` in the affected tree, then verify before committing:',
+              'If the audit failed, retry it. For advisories, review `npm audit fix` and verify the changes before committing.',
               '',
               '```sh',
               'npm run check && npm run build',

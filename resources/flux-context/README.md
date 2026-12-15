@@ -58,7 +58,6 @@ Neither starts a connection, watcher or task on its own.
 | [REVIEW.md](REVIEW.md) | Before handling comments, annotations, watch mode or live pairing. | Packets, images, targets, claims, replies and the wait loop. |
 | [LIBRARY.md](LIBRARY.md) | Before research, reference/PDF work or Reader assistance. | FluxLib, search, import, identification, Highlights and snips. |
 | [SLIDES.md](SLIDES.md) | Before building, animating or exporting a talk. | Shared figure content, steps, tracks, video and offline delivery. |
-| [LIGHTTABLE.md](LIGHTTABLE.md) | Before producing exploratory image sets. | The separate sidecar's filename alignment and launch convention. |
 
 Read the reference for the task at hand; do not load every manual on every connect.
 The user's skills are indexed separately in the bundle and read on demand.

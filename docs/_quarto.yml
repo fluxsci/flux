@@ -48,9 +48,6 @@ website:
           - integrations/web-capture.qmd
           - integrations/zotero.qmd
           - integrations/grobid.qmd
-      - section: "Companions"
-        contents:
-          - lighttable.qmd
       - section: "Under the hood"
         contents:
           - concepts/projects-and-files.qmd

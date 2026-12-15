@@ -170,7 +170,7 @@ if (process.platform !== "win32") {
     const fc1 = path.join(cfg, "Context", "FluxContext");
     assert(fs.readFileSync(path.join(fc1, "README.md"), "utf8").includes("UserContext"), "FluxContext stock docs synced");
     const unsubbed = fs.readdirSync(fc1).filter(
-      (n) => n.endsWith(".md") && /\{\{(FLUX_(CLI|MCP|MCP_PATH|REPO)|LIGHTTABLE_DIR)\}\}/.test(fs.readFileSync(path.join(fc1, n), "utf8")),
+      (n) => n.endsWith(".md") && /\{\{[A-Z][A-Z0-9_]*\}\}/.test(fs.readFileSync(path.join(fc1, n), "utf8")),
     );
     assert(unsubbed.length === 0, `every synced FluxContext doc substituted its placeholders (${unsubbed.join(", ") || "all clean"})`);
     assert(!fs.existsSync(path.join(cfg, "agents.json")), "agents.json is not seeded");
@@ -197,6 +197,22 @@ if (process.platform !== "win32") {
     assert(fs.readFileSync(shim, "utf8").includes("my own flux"), "a user-owned (unmarked) flux shim is never clobbered");
 
     assert(fs.readFileSync(skillsReadme, "utf8") === "My edited skill instructions\n", "Skills README is seeded once, never overwritten");
+
+    // Simulate an upgrade that drops a stock reference and updates its index.
+    const stamp = path.join(fc1, ".version");
+    const previous = JSON.parse(fs.readFileSync(stamp, "utf8"));
+    fs.writeFileSync(stamp, JSON.stringify({ ...previous, hash: "older-manual" }));
+    fs.writeFileSync(path.join(fc1, "README.md"), "[RETIRED.md](RETIRED.md)\n");
+    fs.writeFileSync(path.join(fc1, "RETIRED.md"), "old stock\n");
+    const upgraded = await fp.ensureFluxConfig();
+    assert(!fs.existsSync(path.join(fc1, "RETIRED.md")) && fp.inspectFluxContextSync().ok,
+      "upgrade prunes the retired reference and restores the current stock manual");
+    assert(upgraded.events.some((e: { action: string }) => e.action === "prune-fluxcontext"),
+      "upgrade records stock pruning");
+    const afterUpgrade = snapshot(f1.home);
+    const settled = await fp.ensureFluxConfig();
+    assert(!("events" in settled) && snapshot(f1.home) === afterUpgrade,
+      "the next boot takes the fast path without re-syncing the manual");
 
     // -- generic stock pruning works even when the content hash is unchanged
     fs.writeFileSync(path.join(fc1, "OLD.md"), "stale stock\n");

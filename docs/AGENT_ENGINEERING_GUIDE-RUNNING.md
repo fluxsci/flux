@@ -4484,7 +4484,7 @@ layout on the zoom proxy (was 303–374 with 113–133 ms of live SVG relayout; 
 decoded on this project). The remaining hitch class is a synchronous 3k-node plot mount (~60–85 ms:
 the duplicate's copy, the resize/crop release render, a cull re-mount inside a wheel event), plus the
 ~75 ms proxy re-capture 1.5 s after an edit and the live zoom that a burst inside that window still gets.
-Remeasured 2026-10-30 on a copy of the owner's Synaptic Sleep project (13 figures, 101 plots, ~70k plot SVG
+Remeasured 2026-10-30 on a copy of the owner's working project (13 figures, 101 plots, ~70k plot SVG
 nodes, 212 assets; production bundle, headless 1600×1000, `input-probe.cjs`, medians of 3; QA-P2 on 46608590):
 before the performance endgame the fit-zoom canvas mounted 217 elements / 75,487 plot nodes and a plot drag ran
 at frame p95 33.4 ms (30 fps) with 1,490 ms of task per 2 s; after, 28 elements / 5,144 plot nodes (the active
@@ -4594,7 +4594,7 @@ turns that into an ordinary red check using the runner's own validator. Tiers:
   keeps the inherited `DISPLAY`, i.e. the owner's `:0`. With the owner's screen locked
   (2026-10-29, 3 a.m.) that throttled rAF to 1 Hz: key-to-paint read ~1,000/2,000 ms and the
   display reported 0×0, on main too. This box has no Xvfb on PATH; a private build lives at
-  `/tmp/flux-analysis-xvfb/root/usr/bin/Xvfb` (start it with `-s 0 -dpms`). WebGL/GPU gates
+  `~/.local/share/flux-xvfb/root/usr/bin/Xvfb` (start it with `-s 0 -dpms`). WebGL/GPU gates
   (model3d, slide-settle) cannot pass on software Xvfb. The runner removes inherited Wayland
   selection and chooses X11 only in private mode. Runtime artifacts distinguish actual browser viewport, screen, DPR, GPU,
   CPU and module/build identity; software rendering does not certify physical hardware.
@@ -4826,8 +4826,8 @@ requirements and native acceptance boundaries. Gates: `verify-agent-setup.ts`,
 `verify-connect-doctor.ts`, `verify-skill-template.ts` (hermetic pure tier).
 
 
-**Update the stock manual:** `resources/flux-context/` is the 13-document agent manual.
-FLUX.md and CONNECT.md are always-read entry points; README routes to the ten task
+**Update the stock manual:** `resources/flux-context/` is the 12-document agent manual.
+FLUX.md and CONNECT.md are always-read entry points; README routes to the nine task
 references. MANUSCRIPT.md is authoring-only; REVIEW.md owns inbox/watch/live guidance.
 CONNECT's `ask-rules` / `task-rules` blocks and FLUX's `ask-summary` are prompt inputs,
 not decoration: preserve their unique delimiters and the 400/400/600 token budgets.
@@ -4838,7 +4838,8 @@ names across all stock docs, including the CLI tables. After any edit, run
 carry the same manual hash. Then run
 `node scripts/run-verifies.mjs --tier pure --only context-scheme` and the registry parity
 gate. Generic FluxContext pruning removes retired stock docs
-without a hand-maintained filename list. Keep merge accounting in the review record
+without a hand-maintained filename list. `verify-fluxconfig` tests both a manual upgrade and
+an extra file with a current hash, including the next startup's fast path. Keep merge accounting in the review record
 when deleting a manual; the 2026-09 rewrite's record is kept with the overhaul notes (outside the repository).
 
 **Change the connect pack:** inclusion belongs in pure `budget.ts`, brief rendering in
@@ -8010,10 +8011,10 @@ owner's actual conventions (panel labels, caption style, one-canvas-per-qmd, …
 a blank purpose-comment template and renamed `USER_RULES_SEED` (WHO-AM-I was already blank).
 verify-fluxconfig now asserts BOTH seeds are blank (no pre-filled conventions) instead of
 asserting the old content. Also genericized owner strings in agent/user-facing product text:
-stock FluxContext docs (`"MICrONS synapse organization" --author "K. Driessen"` →
-`"Synapse organization" --author "A. Author"` in WORKFLOW.md; `/data/microns_analysis/` →
-`/data/my_analysis/` in CLI-REFERENCE + MANUSCRIPT-AND-REVIEW; regenerated gen.cjs, hash
-9a846d90c7af7fa3) and the `citation` verb description ("Driessen et al." → "Smith et al.").
+stock FluxContext docs (the example title and author in WORKFLOW.md are now
+`"Synapse organization" --author "A. Author"`; the example data path in CLI-REFERENCE +
+MANUSCRIPT-AND-REVIEW is `/data/my_analysis/`; regenerated gen.cjs, hash
+9a846d90c7af7fa3) and the `citation` verb description (now "Smith et al.").
 memBridge.ts's dev-only fixture keeps the owner's name (never ships). Legacy migration
 unchanged: an existing/edited RULES.md or base_rules.md is user-owned and never rewritten.
 Gates: fluxconfig, context-scheme, registry-parity, check 0/0.
@@ -8578,8 +8579,8 @@ Full analysis: `notes/Flux_Supplement_Capture_Report.md`.
   `_Tab1_ESM.gif`) failed on the first publisher it met.
 - No new dependency was needed to read those ZIPs: `DecompressionStream("deflate-raw")` is native
   in both Node 20+ and Chromium, and STORED/DEFLATE is all these archives use.
-- Supplement capture is ON for single user-initiated fetches and OFF for bulk. This library has
-  been IP-blocked twice for publisher request volume; a few extra GETs per paper is fine for one
+- Supplement capture is ON for single user-initiated fetches and OFF for bulk. Publishers
+  block an address on request volume; a few extra GETs per paper is fine for one
   paper and is not fine for a thousand. The repository route (`flux fetch-supplements`, EBI only)
   is the safe sweep.
 - **TRAP — a source `.cjs` that the renderer imports passes `vite build` and breaks `vite dev`.**
@@ -9167,7 +9168,7 @@ and PROJECT-GUIDE context docs (regenerated).
   every one of them.
 
 ### 2026-08-09 — "This sentence does not start with a capital letter" on a sentence that does (Claude Opus 5, `main`)
-**Work:** Owner hit a red flag under `experiments` in *…in "acute neuropixel" experiments. These
+**Work:** Owner hit a red flag under `experiments` in *…in "pilot" experiments. These
 are technical experiments.* Root cause: the word lane submitted its final two tokens ALONE, so
 Harper read `experiments. These` as a document and correctly reported that its first sentence
 opens in lowercase — of a word that ENDS a sentence in the manuscript. Rather than blacklist the
@@ -11300,8 +11301,8 @@ leans on the ceiling to reach 16×.
   probe's deep-zoom phase silently relied on the wheel clamp to land at exactly 16×. Grep the
   probes and scripts for the literal, not just `src/`.
 
-### 2026-09-25 (later) — Follow-ups from the review of Lorenzo's 09-23/24 batch (Claude Fable 5.1, `main`)
-**Work:** Reviewed his 13 commits (deck PDF/PPTX export, per-letter styling + sup/sub, deck
+### 2026-09-25 (later) — Follow-ups from the review of a collaborator's 09-23/24 batch (Claude Fable 5.1, `main`)
+**Work:** Reviewed the 13 commits (deck PDF/PPTX export, per-letter styling + sup/sub, deck
 reload fix, CLI launcher); all kept, six adjustments landed: (1) the PowerPoint writer now honours
 a group's Layers eye via `effectiveHidden`, as the PDF/HTML path always did (`verify-slide-pptx`
 +1); (2) the content-scale predicate cases moved from `verify-slide-pdf` into
@@ -14397,3 +14398,18 @@ order; an image entry's fields have one order in the export payload; an image's 
 **Learnings:**
 - **Chrome 159 no longer falls back to SwiftShader on its own.** Headless Chrome on a machine or runner without a usable GPU has no WebGL at all unless `--enable-unsafe-swiftshader` is on argv; with it, WebGL2 reports the SwiftShader renderer. The flag only permits the fallback, so a headful run on a real GPU keeps the hardware renderer. CI installs `stable` each run, so it would hit the same wall (its last run, 2026-12-05, predates 159). Any new script that launches Chrome itself rather than through `driver.mjs` and needs WebGL must pass the flag too.
 **Gates:** the nine gates pass again; full pure tier rerun after the change.
+
+### 2026-12-13 — Split Lighttable into its own repository (Codex, `split-lighttable`)
+**Work:** Removed the launcher, install steps and stock reference. The reserved folder and
+its filename convention remain in PROJECT-AND-FIGURES.md. Updated the manual count and the
+private Xvfb path in this guide.
+The docs name Lighttable without a link until its repository exists.
+**Learnings:**
+- `verify-fluxconfig` now checks that a manual upgrade prunes retired files and the next
+  startup skips the sync.
+- **`git subtree split` fails on this host's `dirname`.** It stops at
+  `assertion failed: test .github = .` because the uutils `dirname lighttable/.` returns `.`.
+  Put GNU `dirname` (`/usr/bin/gnudirname`) first on PATH for that one command.
+- **A removed directory leaves ignored build output behind.** After pulling this change an
+  existing checkout still has `lighttable/node_modules` and `lighttable/dist`; the root ignore
+  patterns hide them, so `git status` stays clean. Delete the folder by hand.

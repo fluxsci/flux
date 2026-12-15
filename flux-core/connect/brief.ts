@@ -45,7 +45,6 @@ const ON_DEMAND: [string, string][] = [
   ["the library / the reader", "LIBRARY.md"],
   ["an end-to-end analysis → figures → write-up", "WORKFLOW.md"],
   ["any verb", "CLI-REFERENCE.md (or `flux help`)"],
-  ["image-set triage", "LIGHTTABLE.md"],
 ];
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;

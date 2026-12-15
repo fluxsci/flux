@@ -430,8 +430,6 @@ export interface FileBridge {
   revealPath?(p: string): Promise<boolean>;
   /** Open a FluxConfig/project file in the OS default editor. */
   openPath?(p: string): Promise<boolean>;
-  /** Launch the Lighttable sidecar app (its own process — nothing is shared). */
-  launchLighttable?(): Promise<{ ok: boolean; error?: string }>;
   /** Open the rendered user docs (docs/_site) in the OS browser. */
   openDocs?(): Promise<{ ok: boolean; error?: string }>;
   /** Append one NDJSON line to the feedback ledger (O_APPEND — never rewrites). */

@@ -12,7 +12,6 @@
   import { dirtyPulse } from "../lib/autosave";
   import { anyDirty } from "./lifecycle";
   import { fileBridge } from "../lib/project/types";
-  import { pushToast } from "../lib/toast";
   import { lastAgentView } from "../lib/bridge/liveView";
   import { aiColor, aiOpen, openAI } from "./agent/aiMonitorState";
   import { sessions } from "./agent/sessionState";
@@ -46,13 +45,6 @@
   function pick(e: MouseEvent, mode: ModeId) {
     if (e.altKey || e.metaKey) splitWith(mode);
     else setFocusedMode(mode);
-  }
-
-  // Launch the Lighttable sidecar app (a separate image-set viewer — no
-  // project integration; the main process just spawns it).
-  async function launchLighttable() {
-    const res = await fileBridge()?.launchLighttable?.();
-    if (res && !res.ok) pushToast("error", "Could not launch Lighttable", { detail: res.error });
   }
 
   // The Docs button opens the guide's page for where you are: the focused mode in a project,
@@ -138,9 +130,6 @@
       <FluxAiMark still size={17} tone={$fluxAiTone} /><span class="ai-dot" aria-hidden="true"></span>
     </button>
     {#if $view === "workspace" && $currentProject?.path}<button class="ubtn inbox-button" class:needs={$inboxNeedsInput > 0} title={$inboxNeedsInput ? `Inbox — ${$inboxNeedsInput} need${$inboxNeedsInput === 1 ? "s" : ""} you · Alt+Q` : "Inbox — Alt+Q"} aria-label={`Inbox · ${$inboxCount} open${$inboxNeedsInput ? ` · ${$inboxNeedsInput} need input` : ""}`} onclick={() => requestInbox()}><Icon name="inbox" size={17} />{#if $inboxCount}<span class="inbox-badge">{$inboxCount}</span>{/if}</button>{/if}
-    <button class="ubtn" title="Lighttable — browse image sets" aria-label="Lighttable" onclick={launchLighttable}>
-      <Icon name="lighttable" size={17} />
-    </button>
     <button class="ubtn" title={docs.label ? `Documentation: the ${docs.label} guide` : "Documentation: the Flux user guide"} aria-label="Documentation" data-docs-url={docs.url} onclick={() => void openDocs({ view: $view, mode: $focusedMode })}>
       <Icon name="bookText" size={17} />
     </button>

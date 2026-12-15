@@ -85,9 +85,6 @@ version. Bug reports and requests go to
 [Issues](https://github.com/fluxsci/flux/issues); include your OS, the Flux version and
 steps to reproduce.
 
-[Lighttable](lighttable/README.md), the image-set viewer in `lighttable/`, is a separate
-companion app with its own installation and tests.
-
 ## Acknowledgements
 
 Flux builds on a great deal of open work: Electron, Svelte, CodeMirror, pdf.js, KaTeX, three.js,

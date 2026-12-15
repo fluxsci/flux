@@ -36,9 +36,9 @@ const docs = (docsMod.FLUX_CONTEXT_FILES ? docsMod : docsMod.default) as {
   const expect = [
     "README.md", "FLUX.md", "CONNECT.md", "WORKFLOW.md", "CLI-REFERENCE.md",
     "PROJECT-AND-FIGURES.md", "PLOTS-AND-STYLE.md", "PYTHON-CONVENTIONS.md",
-    "MANUSCRIPT.md", "REVIEW.md", "LIBRARY.md", "SLIDES.md", "LIGHTTABLE.md",
+    "MANUSCRIPT.md", "REVIEW.md", "LIBRARY.md", "SLIDES.md",
   ];
-  h.eq(Object.keys(files).sort(), [...expect].sort(), "stock set is exactly the 13-document connect manual (D5)");
+  h.eq(Object.keys(files).sort(), [...expect].sort(), "stock set matches the connect manual");
   const doc = (name: string) => files[name] ?? "";
   for (const name of expect) {
     ok(doc(name).split("\n")[0].includes("(stock — shipped with Flux, do not edit)"), `${name}: stock ownership header`);
@@ -75,7 +75,9 @@ const docs = (docsMod.FLUX_CONTEXT_FILES ? docsMod : docsMod.default) as {
   ok(["inbox", "claim", "reply", "resolve"].every(v => doc("WORKFLOW.md").includes(`"$F" ${v}`)), "WORKFLOW covers the complete inbox review loop");
   ok(doc("CLI-REFERENCE.md").includes('"{{FLUX_CLI}}" connect setup') && doc("CLI-REFERENCE.md").includes("{{FLUX_MCP}}"), "setup and MCP invocation use the canonical launcher placeholders");
   ok(!Object.values(files).some(body => body.includes("{{FLUX_MCP_PATH}}")), "retired MCP path placeholder is absent");
-  ok(/aligned by filename|SAME item filenames/.test(doc("LIGHTTABLE.md")) && /\{\{LIGHTTABLE_DIR\}\}/.test(doc("LIGHTTABLE.md")), "LIGHTTABLE carries the alignment convention + dir placeholder");
+  const collections = doc("PROJECT-AND-FIGURES.md");
+  ok(collections.includes("plots/_lighttable/<collection>/") && collections.includes("one subfolder per variant") &&
+    collections.includes("same filenames"), "project reference preserves the reserved folder and filename alignment");
   ok(/uv init/.test(doc("PYTHON-CONVENTIONS.md")) && /uv add --editable ~\/fluxplot/.test(doc("PYTHON-CONVENTIONS.md")) && /uv init --lib/.test(doc("PYTHON-CONVENTIONS.md")), "PYTHON-CONVENTIONS carries the uv doctrine (project + fluxplot dep + library form)");
   ok(/\{\{FLUX_REPO\}\}\/docs\/installation\.qmd/.test(doc("PYTHON-CONVENTIONS.md")), "PYTHON-CONVENTIONS points troubleshooting at the installation doc");
   const machineSpecific = Object.entries(files).filter(([, body]) => /driessen2|\/home\/[^\s/`]+/.test(body));

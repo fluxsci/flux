@@ -62,9 +62,6 @@ const CHANNELS = [
   { channel: "shell:showItemInFolder", kind: "invoke", scope: "spawn" },
   // Open a context/config file in the OS default editor (FluxConfig-rooted only).
   { channel: "shell:openPath", kind: "invoke", scope: "spawn" },
-  // Launch the Lighttable sidecar app (lighttable/ in the source checkout). A
-  // convenience spawn only — no code or state crosses the sidecar boundary.
-  { channel: "lighttable:launch", kind: "invoke", scope: "spawn" },
   // Open the rendered user docs (docs/_site in the source checkout) in the OS browser.
   { channel: "docs:open", kind: "invoke", scope: "spawn" },
   // --- project lifecycle / watcher / locks / journal ---------------------------

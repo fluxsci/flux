@@ -223,7 +223,6 @@ npm run electron:dev                    # Vite dev server + Electron, hot reload
 ```
 
 A checkout's launcher pins the Node it was set up with; use **AI status → Use this Flux for
-agents** to point your agents at it rather than at an installed Flux. A checkout is also
-required for [**Lighttable**](lighttable.qmd), the image-set triage companion, which isn't
-bundled into releases. `docs/for_agents/claude-install-flux-mac.md` is a step-by-step runbook
+agents** to point your agents at it rather than at an installed Flux.
+`docs/for_agents/claude-install-flux-mac.md` is a step-by-step runbook
 an AI agent can follow to set up a development Mac.

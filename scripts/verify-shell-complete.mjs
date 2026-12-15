@@ -183,17 +183,11 @@ const tbGear = '.titlebar button[aria-label="Settings"]';
 ok(await page.$eval(tbHelp, (e) => !!e).catch(() => false), "the title bar has a keyboard-shortcuts button");
 ok(await page.$eval(tbGear, (e) => !!e).catch(() => false), "the title bar has a Settings gear");
 
-// --- Lighttable launcher ----------------------------------------------------
-// The fixture bridge stubs the launch with an error result, so a click must
-// surface the "unavailable" toast — proving the button→bridge wiring end to end.
-const tbLt = '.titlebar button[aria-label="Lighttable"]';
-ok(await page.$eval(tbLt, (e) => !!e).catch(() => false), "the title bar has a Lighttable launcher");
-await page.click(tbLt).catch(() => {});
-await sleep(300);
-const ltToast = await page.$eval(".toasts .toast .t-msg", (e) => e.textContent || "").catch(() => "");
-ok(/Lighttable/.test(ltToast), "clicking it in the fixture surfaces the launch-result toast", JSON.stringify(ltToast));
-await page.click(".toasts .toast .t-x").catch(() => {});
-await sleep(150);
+// Pin the permanent controls in order. Session and project controls are conditional.
+const utilities = await page.$$eval(".titlebar .utils > button:not(.agents-chip):not(.inbox-button)",
+  buttons => buttons.map(button => button.getAttribute("aria-label")));
+ok(utilities.join("|") === "AI status|Documentation|Settings|Keyboard shortcuts",
+  "the title bar has exactly the standard utilities", JSON.stringify(utilities));
 
 await page.click(tbHelp);
 await sleep(200);

@@ -9,6 +9,9 @@ curl -fsSL https://fluxsci.github.io/install.sh | bash
 
 ## Unreleased
 
+- Lighttable moved to its own repository. The title bar no longer has a launcher for it.
+  Flux still reserves `plots/_lighttable/` for exploratory image sets.
+
 ## 0.4.1 — 2026-11-27
 
 ### Paper

@@ -56,7 +56,6 @@ Read these before running anything:
 - [ ] Quarto + TinyTeX (+ `lineno`, `setspace`) installed; `quarto check` clean; user docs rendered for the in-app
       Docs button
 - [ ] uv installed; fluxplot cloned to `~/fluxplot` and importable
-- [ ] Lighttable sidecar installed and built (`lighttable/`: its own `npm ci` + `npm run build`)
 - [ ] The app itself launched and the user saw the window
 - [ ] (Optional, user's choice) `LAUNCH-FLUX.command` on the Desktop
 
@@ -170,22 +169,12 @@ substitute plain `vite build` here (it would leave the CLI bundle stale or missi
 Treat any esbuild `import-is-undefined` warning during the build as an error and report it
 — on a fresh tagged clone there should be none.
 
-**Lighttable (install by default):** Flux's top bar has a launcher button for Lighttable —
-the image-set contact-sheet viewer that lives in `lighttable/` as a self-contained sidecar
-app (its own dependencies and its own build; nothing is shared with Flux's). Set it up now
-so the button just works:
-
-```bash
-cd "$FLUX_REPO/lighttable" && npm ci && npm run build && cd "$FLUX_REPO"
-```
-
 ✅ **Check:**
 
 ```bash
 npx electron --version                 # v43.x.x
 test -f dist/index.html && test -f dist/flux-cli.mjs && echo dist-ok
 node dist/flux-cli.mjs version         # prints version + commit + build date
-test -f lighttable/dist/index.html && echo lighttable-ok
 ```
 
 If `npx electron --version` fails with a missing-binary error, the Electron download was
@@ -447,7 +436,7 @@ Two useful pointers for the user at this moment (don't do these for them):
 ## 11. Optional extras (offer, don't push)
 
 - **Google Chrome + `FLUX_CHROME`** — only if the user intends to run the full test suite
-  (see step 9). (Lighttable is not optional — it's part of step 3.)
+  (see step 9).
 
 ---
 
@@ -536,7 +525,7 @@ End your session with a summary containing:
 
 1. **Installed / already present / skipped**, per component (Node, Electron deps, build,
    FluxConfig + agent launcher, Claude Code/Codex setup and doctor, Quarto + TinyTeX, docs render, uv, fluxplot,
-   Lighttable, launcher) — with versions.
+   launcher) — with versions.
 2. **Every file you created or modified outside the repo** (`~/.zshrc` block,
    `~/Desktop/LAUNCH-FLUX.command`, vendor registrations, skills and hooks, and setup backup paths).
 3. **Anything left undone or needing the user** (e.g. Claude CLI missing, a failed check),
@@ -563,7 +552,6 @@ End your session with a summary containing:
 | `flux: command not found` | Use `~/.local/share/flux/bin/flux`; setup with `--create-local-bin`, then check the step-2 PATH block |
 | `flux` prints a stale version/commit | `dist/flux-cli.mjs` predates the checkout → `npm run build:cli` (or full `npm run build`) |
 | Docs button shows "Docs aren't rendered yet" | `node scripts/build-docs.mjs` has not been run in this checkout → run it (step 6) |
-| Lighttable button errors ("isn't installed" / "isn't built yet") | The sidecar's own deps/build are missing → `cd lighttable && npm ci && npm run build` (step 3) |
 | App can't find `quarto`/`claude` when launched from Finder | Finder PATH is minimal → launch via `LAUNCH-FLUX.command` (it exports a full PATH), or from a terminal |
 | `flux compile --to pdf` fails, html/docx fine | No TeX → `quarto install tinytex`, then `quarto check` |
 | `tlmgr` / `kpsewhich`: command not found (but TeX looks installed) | `quarto install tinytex` never touches PATH → call them at `~/Library/TinyTeX/bin/universal-darwin/`, and add that dir to the step-2 `~/.zshrc` block. Flux/Quarto are unaffected — they resolve TinyTeX internally |
