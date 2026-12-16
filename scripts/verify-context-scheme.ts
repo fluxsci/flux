@@ -36,7 +36,7 @@ const docs = (docsMod.FLUX_CONTEXT_FILES ? docsMod : docsMod.default) as {
   const expect = [
     "README.md", "FLUX.md", "CONNECT.md", "WORKFLOW.md", "CLI-REFERENCE.md",
     "PROJECT-AND-FIGURES.md", "PLOTS-AND-STYLE.md", "PYTHON-CONVENTIONS.md",
-    "MANUSCRIPT.md", "REVIEW.md", "LIBRARY.md", "SLIDES.md",
+    "MANUSCRIPT.md", "REVIEW.md", "LIBRARY.md", "SLIDES.md", "ARTIFACTS.md",
   ];
   h.eq(Object.keys(files).sort(), [...expect].sort(), "stock set matches the connect manual");
   const doc = (name: string) => files[name] ?? "";

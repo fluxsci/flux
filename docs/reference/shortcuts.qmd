@@ -90,7 +90,8 @@ also appears in the global and Paper palettes and Library's **Commands…** menu
 | **Ctrl+Shift+B** | Show/hide the dynamic margin |
 | **Ctrl+=** / **Ctrl+-** | Bigger / smaller text (the status-bar slider does the same; click the percentage to pick which panels it applies to) |
 | **Ctrl+0** | Text size back to 100% |
-| **Alt+R** | Reference search pane |
+| **Alt+R** | Reference search pane (with a page built to the [Flux Artifact Standard](../modes/paper.qmd#artifact-standard) showing: its reading margin) |
+| **j** / **k** · **a** **d** **f** · **c** · **n** · **r** · **t** *(reading margin open)* | On an analysis page: next / previous plot · accept, doubt, follow up · comment on the plot · next new plot · results only · tray |
 | **Alt+J** | Journal Check pane |
 | **Alt+K** | Manuscript Check pane |
 | **Alt+E** | Export… (file format × journal style) |

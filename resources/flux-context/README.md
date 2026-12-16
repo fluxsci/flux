@@ -58,6 +58,7 @@ Neither starts a connection, watcher or task on its own.
 | [REVIEW.md](REVIEW.md) | Before handling comments, annotations, watch mode or live pairing. | Packets, images, targets, claims, replies and the wait loop. |
 | [LIBRARY.md](LIBRARY.md) | Before research, reference/PDF work or Reader assistance. | FluxLib, search, import, identification, Highlights and snips. |
 | [SLIDES.md](SLIDES.md) | Before building, animating or exporting a talk. | Shared figure content, steps, tracks, video and offline delivery. |
+| [ARTIFACTS.md](ARTIFACTS.md) | Before making or changing an artifact (an HTML page of exploratory analysis). | The Flux Artifact Standard: cards, the two notes every plot carries, units, controls, answering comments in place, the check. |
 
 Read the reference for the task at hand; do not load every manual on every connect.
 The user's skills are indexed separately in the bundle and read on demand.

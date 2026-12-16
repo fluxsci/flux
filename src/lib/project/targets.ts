@@ -22,9 +22,11 @@ export type TargetRef =
   // absolute outside it); `view` is the page's own address tail, i.e. where in it ("#n=3").
   // A comment made IN the page also says what it is on: a passage (`quote`, with the words around it,
   // white space left out, to find it again) or an element (`element`: a path to it, what it is and
-  // what it is called), and for a plot the point that was under the pointer.
+  // what it is called), and for a plot the point that was under the pointer. On a card of an
+  // analysis page `said` is the card's result sentence as it read then, in plain words: a verdict
+  // is on what the plot said, and an agent reads what the reader was looking at.
   | { kind: "artifact"; path: string; view?: string; title?: string; heading?: string; quote?: string; prefix?: string; suffix?: string;
-      element?: { selector: string; tag: string; what?: string; label?: string; text?: string };
+      element?: { selector: string; tag: string; what?: string; label?: string; text?: string; said?: string };
       point?: { trace?: string; x?: string; y?: string; z?: string; text?: string } }
   | { kind: "region"; surface: string; rect: { x: number; y: number; w: number; h: number } };
 

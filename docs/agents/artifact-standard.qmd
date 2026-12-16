@@ -1,0 +1,93 @@
+---
+title: "The Flux Artifact Standard"
+subtitle: "What an agent builds a page to, so that you can read, question and judge it in Flux"
+---
+
+When an agent works for you, the best thing it can hand over is a page you can read, poke at
+and argue with: an [artifact](../modes/paper.qmd#artifacts). The **Flux Artifact Standard** is
+what such a page is built to. It was written for data analysis, and it serves any page made of
+results you read and judge one at a time: an explainer, a comparison of methods, a report. It
+is a small set of rules any agent can follow, plus two files Flux supplies, so that every page
+looks and behaves the same whoever built it, and so that Flux can give you the same review
+tools on all of them:
+[the reading margin, verdicts, live numbers, "new since you last looked", and the tray](../modes/paper.qmd#artifact-standard).
+
+# What to ask an agent for
+
+Any agent that has run [flux-connect](connect.qmd) knows the standard is there and reads it
+when you ask for a page. You can simply say:
+
+> Build an analysis page for this dataset, to the Flux Artifact Standard.
+
+or, for a page you already have:
+
+> Bring `artifacts/my-study/index.html` to the Flux Artifact Standard, in place.
+
+An agent that is not connected can read the whole standard with one command:
+
+```bash
+flux artifact-standard
+```
+
+# What the standard asks of a page
+
+You do not have to know this to use one, but it is short, and it tells you what you can hold
+an agent to.
+
+- **The page is made of cards.** One card is one plot (or one small set of plots that answer
+  the same question), with a title that is the question and **one sentence that gives the
+  answer**, with its key number. Each card has a stable name, so a comment made on it today is
+  still on it after the page is rebuilt.
+- **The long text is not on the page.** For every card the agent writes two things, kept
+  apart: **what the plot shows** (literally: axes, units, what a mark is, what the controls do)
+  and **what it thinks it means** (its reading, how confident it is, what else could explain
+  it). Also how it was computed, and the exact numbers. Flux shows these in the reading margin
+  beside the plot you are at.
+- **It says where each result stands**: *holds*, *tentative*, *null result* or *open question*.
+- **The summary cannot disagree with the plots.** The list of findings at the top of the page
+  is filled from the plots' own result sentences, and follows them when they change.
+- **One selection.** The things the plots are about (cells, synapses, sessions) are named
+  once, so clicking one in any plot marks it in all of them, and a number in the text
+  (*18 of 24 units*) selects exactly the ones it counts.
+- **The same controls everywhere**, kept in the page's address, so a view can be linked to and
+  survives a reload. An option that is not computed yet is offered as a request to the agent.
+- **An answer goes where the question was.** A plot made to answer one of your comments is put
+  under the plot you commented on and says which comment it answers.
+- **It works offline and by itself.** The page loads nothing from the web, and opens in any
+  browser without Flux.
+
+# The commands
+
+```bash
+flux artifact-new artifacts/my-study --title "What the study asks"
+```
+
+writes a small working page to start from (four example cards, the notes file, and the two
+files of the standard, `flux-artifact.css` and `flux-artifact.js`).
+
+```bash
+flux artifact-check artifacts/my-study
+```
+
+loads the page the way Flux does, with no window, and reports what is wrong with it: a script
+error, a card with no name, no result sentence or no notes, a plot that was never drawn, notes
+written before the data was last rebuilt, something the page tried to fetch from the web.
+`--shot page.png` also saves a picture of the page (of its first 16000 px: `--card <id>` pictures
+one plot further down). The check loads one view of the page and cannot click, so a page with
+several experiments is checked once per experiment (`--view "?exp=…"`). An agent runs this
+before it tells you a page is ready, and you can run it on any page yourself.
+
+```bash
+flux artifact-new artifacts/my-study --update
+```
+
+replaces the standard's two files in an existing page with the ones your version of Flux
+carries, and touches nothing else. `flux artifacts` lists the project's pages and says which
+are built to the standard.
+
+# A page that is not built to it
+
+Nothing breaks. Flux shows any HTML page, and you can comment on its words and its plots as
+before. It has no reading margin, because there is nothing for the margin to read. When an
+agent brings such a page to the standard, the page keeps its own look: the standard adds names
+and notes to what is there.

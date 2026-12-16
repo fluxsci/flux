@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-flux-artifact="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="flux-artifact.css">
+</head>
+<body class="af-body">
+<div class="af-loading" id="loading"><div>Loading…</div><div class="af-bar"><i></i></div></div>
+
+<header class="af-top"><div class="af-inner">
+  <span class="af-brand">{{TITLE}}</span>
+  <nav><a href="#s-response">1 The response</a><a href="#s-size">2 What sets its size</a></nav>
+</div></header>
+
+<!-- The page as a whole: its question, its answer in a sentence, and its findings, each one
+     pointing at the plot that carries it. Its notes are in notes.js under "@page". -->
+<section class="af-hero" data-af-page>
+  <div class="af-eyebrow">Worked example · made-up data · {{DATE}}</div>
+  <h1>Does the stimulus drive these units, and does sleep change it?</h1>
+  <p class="af-lede">Twenty-four units, recorded around a stimulus while awake and asleep, with a sham stimulus as the null. Replace this with your question and the one-paragraph answer.</p>
+  <!-- The findings: filled by the kit from these cards (status, result sentence, a link), in this
+       order, and kept up to date. They cannot disagree with the plots, because they are the plots' own sentences. -->
+  <ul class="af-findings" data-af-findings="c-mean-trace c-unit-heat c-state-pairs c-amp-base"></ul>
+</section>
+
+<main class="af-main">
+
+  <!-- A section: a heading with an id, marked data-af-section. The cards after it belong to it. -->
+  <h2 id="s-response" data-af-section><span class="af-n">1</span>The response</h2>
+  <p class="af-sub">Is there one, and how many units carry it?</p>
+
+  <!-- A card: one plot (or one set of panels that make one point). Its id is its address: name
+       it for what it shows, and never reuse or renumber it. Its title, its one-sentence result
+       and its notes are in notes.js; here is only what is drawn. -->
+  <article class="af-card" id="c-mean-trace" data-af-card>
+    <div class="af-legend"><span><i style="background:var(--af-data)"></i>stimulus</span><span><i style="background:var(--af-comp)"></i>asleep (with Both)</span><span><i style="background:var(--af-null)"></i>sham</span></div>
+    <div class="af-plot" id="p-mean-trace"></div>
+  </article>
+
+  <article class="af-card" id="c-unit-heat" data-af-card>
+    <div class="af-plot" id="p-unit-heat"></div>
+  </article>
+
+  <h2 id="s-size" data-af-section><span class="af-n">2</span>What sets its size</h2>
+  <p class="af-sub">Across units, and across states.</p>
+
+  <div class="af-grid2">
+    <article class="af-card" id="c-amp-base" data-af-card>
+      <div class="af-plot" id="p-amp-base"></div>
+    </article>
+    <article class="af-card" id="c-state-pairs" data-af-card>
+      <div class="af-legend"><span><i class="af-dot" style="background:var(--af-data)"></i>awake</span><span><i class="af-dot" style="background:var(--af-comp)"></i>asleep</span></div>
+      <div class="af-plot" id="p-state-pairs"></div>
+    </article>
+  </div>
+
+  <p class="af-foot">Built to the Flux Artifact Standard (kit 1.0.0). Check it with <code>flux artifact-check .</code> before you hand it over.</p>
+</main>
+
+<script src="flux-artifact.js"></script>
+<script src="data.js"></script>
+<script src="notes.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

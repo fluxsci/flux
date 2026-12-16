@@ -42,6 +42,7 @@ website:
         contents:
           - agents/connect.qmd
           - agents/annotations.qmd
+          - agents/artifact-standard.qmd
           - agents/context.qmd
       - section: "Integrations"
         contents:

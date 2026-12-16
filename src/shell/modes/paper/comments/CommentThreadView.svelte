@@ -6,14 +6,14 @@
   //
   // A NEW comment is written here too: its text, its tags, and where it goes. "Just for me" keeps
   // it out of the AI Inbox (agents are not shown it); "For Flux AI" sends it there.
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import type { CommentBridge } from "../margin/types";
   import type { CommentMessage, CommentThread } from "./comments";
   import { commentInInbox } from "../../../../lib/project/comments";
   import FluxAiMark from "../../../agent/FluxAiMark.svelte";
   import CommentTags from "./CommentTags.svelte";
 
-  let { thread, api, onOpenInMargin, onDone, lead = false, editable = true, recipient, body, more, about = "passage" }: {
+  let { thread, api, onOpenInMargin, onDone, lead = false, editable = true, recipient, body, more, about = "passage", seed = "", allowEmpty = false, placeholder = "", sendLabel = "" }: {
     thread: CommentThread & { draft?: boolean };
     api: Pick<CommentBridge, "onSubmitNew" | "onCancelNew" | "onReply" | "onResolve" | "onReopen" | "onDelete" | "onFocus" | "tagDefs" | "onEdit" | "onTags" | "onInbox" | "onDefineTag">;
     /** Messages can be rewritten after sending (a manuscript comment's can; an Inbox item's cannot). */
@@ -26,6 +26,13 @@
     more?: Snippet;
     /** What the comment is on, for the composer's hint. */
     about?: string;
+    /** Words the new comment starts with (a request something else drafted for the reader to send). */
+    seed?: string;
+    /** A new comment may be sent with no words (a mark that says enough by itself). */
+    allowEmpty?: boolean;
+    /** The composer's own hint and send label, in place of the defaults. */
+    placeholder?: string;
+    sendLabel?: string;
     /** Shown as an action when the view is NOT already in the margin. */
     onOpenInMargin?: () => void;
     /** A new comment was sent or dropped (the card closes; the pane does nothing). */
@@ -35,7 +42,7 @@
   } = $props();
 
   const inInbox = $derived(commentInInbox(thread));
-  let draftText = $state("");
+  let draftText = $state(untrack(() => seed));
   let replying = $state(false);
   let replyText = $state("");
   let editing = $state(-1);
@@ -54,7 +61,7 @@
 
   function sendDraft() {
     const text = draftText.trim();
-    if (text) api.onSubmitNew(thread.id, text);
+    if (text || allowEmpty) api.onSubmitNew(thread.id, text);
     else api.onCancelNew(thread.id);
     draftText = "";
     onDone?.();
@@ -119,14 +126,14 @@
         class="mk-textarea"
         rows="3"
         bind:value={draftText}
-        placeholder={inInbox ? `Ask or tell Flux AI about this ${about}…` : `A note on this ${about}…`}
+        placeholder={placeholder || (inInbox ? `Ask or tell Flux AI about this ${about}…` : `A note on this ${about}…`)}
         aria-label="New comment"
         onkeydown={(e) => composerKey(e, sendDraft, dropDraft)}></textarea>
       {#if recipient}{@render recipient()}{:else}<CommentTags tags={thread.tags ?? []} defs={api.tagDefs} onChange={(tags) => api.onTags(thread.id, tags)} onDefine={api.onDefineTag} trailing={dest} />{/if}
       <div class="mk-foot">
         <span class="mk-hint mk-grow"><kbd>Ctrl ↵</kbd>send</span>
         <button class="mk-btn sm quiet" onclick={dropDraft}>Cancel</button>
-        <button class="mk-btn sm primary send" onclick={sendDraft} title="Ctrl+Enter">{inInbox ? "Send to Flux AI" : "Comment"}</button>
+        <button class="mk-btn sm primary send" onclick={sendDraft} title="Ctrl+Enter">{sendLabel || (inInbox ? "Send to Flux AI" : "Comment")}</button>
       </div>
     </div>
   {:else}

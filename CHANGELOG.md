@@ -12,6 +12,42 @@ curl -fsSL https://fluxsci.github.io/install.sh | bash
 - Lighttable moved to its own repository. The title bar no longer has a launcher for it.
   Flux still reserves `plots/_lighttable/` for exploratory image sets.
 
+### Paper
+
+- **The Flux Artifact Standard: analysis pages get a reading margin.** An artifact built to
+  the standard is made of cards: one plot, the question it
+  answers, and one sentence giving the answer. The long text is beside it, in a margin that
+  follows the plot you are at (**Alt+R**): **what it shows** and **what the author thinks it
+  means** (with their confidence), kept apart, then how it was computed and its numbers. A
+  section and the whole page can be read the same way.
+- **Verdicts on a result, with one key.** With the margin open: **a** accept, **d** doubt,
+  **f** follow up, **c** comment, **j** / **k** next and previous plot. A doubt or a follow-up
+  goes to the AI Inbox like any comment; the plot wears what you decided. A verdict is on what
+  the plot said: when its sentence reads differently (a rebuild, or another experiment on the
+  same page) the plot is no longer shown as judged, and the margin says what you decided before.
+- **Answers land where you asked, and new plots are marked.** A plot an agent adds to answer a
+  comment appears under the plot you commented on, and the thread links to it. After a
+  rebuild, plots that are new or changed are marked and counted in the strip (**n** steps
+  through them); the page's own switches never mark anything.
+- **Live numbers and one selection.** A number in the text (*18 of 24 units*) selects exactly
+  the things it counts, in every plot; click a mark in any plot and the margin shows which it
+  is, its numbers and its own plot, and keeps up to three to compare.
+- **Results only, and a tray.** **r** folds every plot down to its title and its one sentence.
+  **t** puts a plot in a tray under the page, so plots from different sections sit side by
+  side; a plot in the tray can be saved to the project's plots for Figure.
+- See [The Flux Artifact Standard](docs/agents/artifact-standard.qmd) and Paper › Artifacts in
+  the documentation.
+
+### Agents
+
+- **`flux artifact-new`, `artifact-check`, `artifacts`, `artifact-standard`** (and the same as
+  MCP tools). `artifact-new <folder>` writes a working page to start from, with the standard's
+  two files; `--update` replaces those two in an existing page. `artifact-check` loads a page
+  the way Flux does, with no window, and names what breaks the standard (a script error, a
+  card without a name, a result or notes, a plot never drawn, notes older than their data,
+  anything asked of the network); `--shot` saves a picture. `artifact-standard` prints the
+  standard, which is also the stock context file `ARTIFACTS.md` that flux-connect points to.
+
 ## 0.4.1 — 2026-11-27
 
 ### Paper

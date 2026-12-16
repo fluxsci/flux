@@ -214,6 +214,7 @@
       "verify-project-watch-rules.ts",
       "verify-artifact-rules.ts",
       "verify-artifact-bridge-browser.ts",
+      "verify-artifact-standard.ts",
       "verify-plot-source.ts",
       "verify-plot-style-scope.ts",
       "verify-plot-style-bake.ts",
@@ -627,6 +628,7 @@
       "verify-figure-export-polish.mjs",
       "verify-paper-files-gui.mjs",
       "verify-paper-artifacts-gui.mjs",
+      "verify-paper-artifact-standard-gui.mjs",
       "verify-paper-sidebar-layout.mjs",
       "verify-fluxplot03-gui.mjs",
       "verify-plot-gallery.mjs",
@@ -937,6 +939,7 @@
       "verify-mode-cold-switch.mjs",
       "verify-paper-files-gui.mjs",
       "verify-paper-artifacts-gui.mjs",
+      "verify-paper-artifact-standard-gui.mjs",
       "verify-paper-sidebar-layout.mjs",
       "verify-paper-textscale.ts",
       "verify-paper-history-keys.ts",
@@ -4055,12 +4058,26 @@
       ]
     },
     {
+      "$why": "2026-12-15 The Flux Artifact Standard (what an analysis page is built to): the kit and the template every page carries, their embedded module and its generator, the scaffold and the headless check, their verbs, the standard agents read, and the model the reading margin is drawn from. The kit is copied into the dev fixture byte for byte, so a change to it without regenerating fails here.",
+      "glob": "{resources/flux-artifact/**,electron/artifactKit.gen.{cjs,d.cts},scripts/gen-artifact-kit.mjs,flux-core/{artifactStandard,artifactVerbs}.ts,resources/flux-context/ARTIFACTS.md,src/lib/artifacts/cards.ts,src/lib/agent/markdownDom.ts}",
+      "run": [
+        "verify-artifact-standard.ts",
+        "verify-paper-artifact-standard-gui.mjs",
+        "verify-paper-artifacts-gui.mjs",
+        "verify-registry-parity.ts",
+        "verify-context-scheme.ts",
+        "tier:pure"
+      ]
+    },
+    {
       "$why": "2026-11-24 Paper artifacts (HTML pages in a frame of their own origin): the rules, lister and file server, the IPC family and protocol, the frame protocol, the rail and view, the dev route and fixtures. The paper suite rides along (the view lives in Paper and hides its editor).",
       "glob": "{electron/artifact*.{js,cjs},electron/ipc/artifacts.cjs,src/lib/artifacts/**,src/shell/modes/paper/artifacts/**,scripts/lib/artifactDevRoutes.mjs,scripts/lib/artifactsProbe.cjs,scripts/fixtures/artifacts/**}",
       "run": [
         "verify-artifact-rules.ts",
         "verify-artifact-bridge-browser.ts",
+        "verify-artifact-standard.ts",
         "verify-paper-artifacts-gui.mjs",
+        "verify-paper-artifact-standard-gui.mjs",
         "verify-artifacts-electron.cjs",
         "verify-ipc-contract.ts",
         "group:paper-gate",
@@ -13348,6 +13365,26 @@
       "isolation": "scratch",
       "timeoutMs": 120000,
       "exclusive": false,
+      "coverage": "behavior"
+    },
+    "verify-artifact-standard.ts": {
+      "runtime": "tsx",
+      "prerequisites": [],
+      "externalNetwork": false,
+      "isolation": "scratch",
+      "timeoutMs": 180000,
+      "exclusive": false,
+      "coverage": "behavior"
+    },
+    "verify-paper-artifact-standard-gui.mjs": {
+      "runtime": "tsx",
+      "prerequisites": [
+        "server"
+      ],
+      "externalNetwork": false,
+      "isolation": "scratch",
+      "timeoutMs": 120000,
+      "exclusive": true,
       "coverage": "behavior"
     },
     "verify-legal-bundle.ts": {

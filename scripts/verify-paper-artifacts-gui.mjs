@@ -38,7 +38,7 @@ try {
       age: !!list.querySelector("[data-artifact-row] .a-age")?.textContent, ref: list.querySelector("[data-artifact-row]").title };
   });
   h.eq(rail.heads.slice(0, 3), ["Documents", "Context", "Artifacts"], "Artifacts is the third part of the Files rail, under Documents and Context");
-  h.eq(rail.rows, ["Growth explorer", "reports", "Summary of the & first run"], "it lists the project's artifacts: an explorer, and a page inside a folder");
+  h.eq(rail.rows, ["Growth explorer", "reports", "Summary of the & first run", "Stimulus responses (example)"], "it lists the project's artifacts: an explorer, a page inside a folder, and a page built to the Flux Artifact Standard");
   h.ok(rail.pages === "2" && rail.age && rail.ref.split("\n")[0] === "scripts/fixtures/artifacts/explorer/index.html" && /^changed /.test(rail.ref.split("\n")[1]), "a row says how many pages, how fresh, and (as its tooltip) where the page is and when it changed");
   const listing = await page.evaluate(() => window.fig.artifactsList());
   const explorer = listing.roots[0].artifacts.find((a) => a.rel === "explorer");
@@ -51,9 +51,9 @@ try {
   await page.keyboard.press("ArrowLeft");
   h.eq(await page.evaluate(() => document.activeElement.querySelector(".a-name")?.textContent), "reports", "← on a page steps out to its group");
   await page.keyboard.press("ArrowLeft");
-  h.eq(await page.$$eval("[data-artifact-row] .a-title", (els) => els.map((e) => e.textContent)), ["Growth explorer"], "← on the group folds it");
+  h.eq(await page.$$eval("[data-artifact-row] .a-title", (els) => els.map((e) => e.textContent)), ["Growth explorer", "Stimulus responses (example)"], "← on the group folds it");
   await page.keyboard.press("ArrowRight");
-  h.eq(await page.$$eval("[data-artifact-row] .a-title", (els) => els.length), 2, "→ opens it again");
+  h.eq(await page.$$eval("[data-artifact-row] .a-title", (els) => els.length), 3, "→ opens it again");
 
   h.section("an artifact in place of the document");
   h.ok(await page.evaluate(() => !document.querySelector(".aview") && !!document.querySelector(".dp-item.active:not([data-artifact-row])")), "Paper starts on the document");

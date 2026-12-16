@@ -53,7 +53,7 @@ async function main() {
 
   // 1. The project's own artifacts/ folder is listed with nothing set up.
   await waitFor(async () => (await rows()).includes("Growth explorer"), "the project's artifacts in the rail");
-  check((await rows()).join("|") === "Growth explorer|Summary of the & first run", "Paper lists the project's artifacts/ folder: a folder artifact and a page in a group", (await rows()).join("|"));
+  check((await rows()).join("|") === "Growth explorer|Summary of the & first run|Stimulus responses (example)", "Paper lists the project's artifacts/ folder: a folder artifact, a page in a group, and a page built to the Flux Artifact Standard", (await rows()).join("|"));
 
   // 2. Linking a folder outside the project (what Settings does) adds it; dependency folders are never searched.
   const listing = await js(`window.fig.artifactsSetDir(${JSON.stringify(root)}, ${JSON.stringify(linked)})`);
@@ -193,6 +193,38 @@ async function main() {
   await nativeClick(centreOf(`document.querySelector('.aview .key.close')`), "the strip's close key");
   await waitFor(() => js(`!document.querySelector('.aview') && getComputedStyle(document.querySelector('.editor-col')).display !== 'none'`), "the document is back");
   check(await js(`document.querySelector('.cm-content')?.textContent.includes('Start writing')`), "the document is shown again, as it was");
+
+  // 11. A page built to the Flux Artifact Standard, in the real frame: its own origin and process,
+  // the app's page policy, the kit and the bridge as the app serves them.
+  await js(`[...document.querySelectorAll('[data-artifact-row]')].find(e => e.textContent.includes('Stimulus responses')).click()`);
+  await waitFor(async () => { const v = await view(); return v?.artifactReady === "true" && v.artifactCards === "4"; }, "the page and its four cards", 15000);
+  const study = await view();
+  check(study.artifactKit && artifactFrame().url.startsWith("flux-artifact://") && artifactFrame().url.endsWith("/study/index.html") && await js(`!document.querySelector('.aview .notice:not(.fresh):not(.link)')`), "a page built to the standard loads in the real frame, with nothing asked of the network", `${study.artifactKit} ${artifactFrame().url}`);
+  // At the top of the page (a small window: the title and the findings fill it) the margin reads the page as a whole.
+  await waitFor(() => js(`document.querySelector('.amargin')?.dataset.marginTab === 'reading' && document.querySelector('.aview').dataset.artifactReading === 'page'`), "the reading margin, open on the page");
+  check(await js(`document.querySelector('.aview .key[aria-label="Reading margin"]').getAttribute('aria-pressed')`) === "true", "its reading margin is open beside it, on the page as a whole while the reader is at its top");
+  await inFrame(`document.getElementById('c-mean-trace').scrollIntoView({ block: 'start' })`);
+  await waitFor(() => js(`document.querySelector('.amargin')?.dataset.marginCard === 'c-mean-trace'`), "the reading margin on the first plot");
+  check(await js(`[...document.querySelectorAll('.amargin section.part[data-note] .lab')].map(l => l.textContent.replace(/\\s+/g, ' ').trim()).join('|')`) === "What it shows|What I think it means high confidence|How it was computed", "scrolled to the first plot, the margin reads it: what it shows, what the author thinks it means, how it was computed");
+  await inFrame(`document.getElementById('c-unit-heat').scrollIntoView({ block: 'start' })`);
+  await waitFor(() => js(`document.querySelector('.amargin')?.dataset.marginCard === 'c-unit-heat'`), "the margin follows the page");
+  check(true, "scrolling the page brings the next plot's notes");
+  // A verdict, from inside the page: the page hands the key over, the app writes the ledger.
+  await inFrame(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', bubbles: true }))`);
+  await waitFor(() => js(`document.querySelector('.amargin .vkey[data-v="accept"]')?.getAttribute('aria-pressed') === 'true'`), "accepted");
+  const ledgerNow = () => fs.readFileSync(path.join(root, ".meta/feedback.ndjson"), "utf8").trim().split("\n").map(l => JSON.parse(l));
+  const accept = await waitFor(() => { const all = ledgerNow(), n = all.filter(e => e.kind === "note" && e.text === "#accept").at(-1); return n && all.some(e => e.kind === "resolve" && e.target === n.id) ? n : null; }, "the acceptance in the ledger, resolved");
+  check(accept.context.targets[0].element.selector === "#c-unit-heat" && accept.context.targets[0].path === "artifacts/study/index.html", "the a key, pressed in the page, records an acceptance on that plot in the project's ledger, already resolved", JSON.stringify(accept.context.targets[0]).slice(0, 300));
+  await waitFor(() => inFrame(`[...document.querySelectorAll('#c-unit-heat .af-mark')].map(m => m.textContent).join() === 'Accepted'`), "the plot wears it");
+  check(true, "and the plot wears it on the page");
+  // The tray: the page pictures its own plot, the app keeps it, and saves it to the project.
+  await inFrame(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', code: 'KeyT', bubbles: true }))`);
+  await waitFor(() => js(`(() => { const im = document.querySelector('section.tray [data-tray-item="c-unit-heat"] img'); return !!im && im.naturalWidth > 100; })()`), "the plot's picture in the tray", 12000);
+  check(true, "t puts the plot in the tray, as a picture the page drew of itself");
+  await js(`document.querySelector('section.tray [data-tray-item="c-unit-heat"] .k[aria-label="Send to the project\\'s plots"]').click()`);
+  const saved = path.join(root, "plots/artifacts/stimulus-responses-example/c-unit-heat.svg");
+  await waitFor(() => fs.existsSync(saved) && fs.statSync(saved).size > 2000, "the plot saved to the project", 12000);
+  check(fs.readFileSync(saved, "utf8").includes("<svg") && fs.readFileSync(saved, "utf8").includes("<rect"), "a plot in the tray is saved to the project's plots folder as an SVG, where Figure picks it up", saved);
   check(uncaught === 0 && rendererExceptions.length === 0, "no uncaught exception in the main process or the window", rendererExceptions.join(" | "));
 }
 

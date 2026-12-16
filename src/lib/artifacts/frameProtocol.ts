@@ -4,6 +4,8 @@
 // Every message is parsed here as untrusted data: unknown types are dropped, strings are
 // clipped, numbers are checked. Pure (no DOM): the pure gate drives it directly.
 
+import { CARD_ID, parseImages, parsePageCards, parseUnits, type PageCards, type PlotImage, type UnitSelection } from "./cards";
+
 export interface OutlineEntry { level: 1 | 2 | 3; text: string }
 
 /** A box in the frame's own viewport, CSS px. */
@@ -18,7 +20,7 @@ export type FrameMessage =
   /** The selected words, what surrounds them (white space left out), where they are and under which heading. */
   | { type: "selection"; text: string; prefix?: string; suffix?: string; rect?: FrameRect; heading?: string }
   /** Which of the comments the app sent were found on the page as it is now. */
-  | { type: "anchors"; items: { id: string; found: boolean }[] }
+  | { type: "anchors"; items: { id: string; found: boolean; card?: string }[] }
   /** The pointer rested on a comment's mark, pressed it, the mark moved, or the pointer left. */
   | { type: "anchor"; id: string; how: "hover" | "click" | "move" | "leave"; rect?: FrameRect }
   /** An element chosen to comment on (a plot, a figure, a table), or the choosing was abandoned. */
@@ -27,7 +29,27 @@ export type FrameMessage =
   | { type: "key"; key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; repeat: boolean }
   | { type: "pointer" }
   | { type: "open"; url: string }
-  | { type: "blocked"; uri: string; directive: string };
+  | { type: "blocked"; uri: string; directive: string }
+  // ---- a page built to the standard (lib/artifacts/cards.ts) ----
+  /** The page's cards, sections and the notes written for them, whenever they change. */
+  /** `loading`: the page's loading screen is still up. `acted`: the reader has used the page since the last report. */
+  | { type: "cards"; cards: PageCards; loading: boolean; acted: boolean }
+  /** The card the reader is at (the page scrolled to it), pressed in, or asked to read ("" = none). */
+  | { type: "focus"; id: string; how: "scroll" | "click" | "open" }
+  /** Units picked in a plot (a synapse, a trial), as the page describes them. */
+  | { type: "units"; units: UnitSelection }
+  /** The small plots of the one unit picked, drawn by the page. */
+  | { type: "panels"; kind: string; id: string; seq: number; images: PlotImage[] }
+  /** The page asks for something it cannot do itself (a control nobody has computed): a request for the reader's agent. */
+  | { type: "ask"; card: string; text: string }
+  /** Pictures of a card's plots, which the app asked for. */
+  | { type: "snapshot"; id: string; images: PlotImage[] }
+  /** The page went to results only (every card down to its one sentence), or came back. */
+  | { type: "compact"; on: boolean }
+  /** Where a card the app asked about is on screen. */
+  | { type: "rect"; id: string; rect: FrameRect }
+  /** The page took a view it was sent to without reloading (`ok`), or cannot: it must be loaded on it. */
+  | { type: "viewed"; view: string; ok: boolean };
 
 const str = (v: unknown, max: number): string | null => (typeof v === "string" && v.length <= max ? v : null);
 const clip = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
@@ -74,11 +96,12 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
     }
     case "anchors": {
       if (!Array.isArray(d.items)) return null;
-      const items: { id: string; found: boolean }[] = [];
+      const items: { id: string; found: boolean; card?: string }[] = [];
       for (const raw of d.items.slice(0, 400)) {
-        const item = raw as { id?: unknown; found?: unknown } | null;
+        const item = raw as { id?: unknown; found?: unknown; card?: unknown } | null;
         const id = item ? str(item.id, 80) : null;
-        if (id) items.push({ id, found: item!.found === true });
+        const card = item && typeof item.card === "string" && CARD_ID.test(item.card) ? item.card : "";
+        if (id) items.push({ id, found: item!.found === true, ...(card && item!.found === true ? { card } : {}) });
       }
       return { type: "anchors", items };
     }
@@ -111,6 +134,39 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
     }
     case "blocked":
       return { type: "blocked", uri: clip(d.uri, 300), directive: clip(d.directive, 40) };
+    case "cards":
+      return { type: "cards", cards: parsePageCards(d), loading: d.loading === true, acted: d.acted === true };
+    case "focus": {
+      const how = d.how;
+      if (how !== "scroll" && how !== "click" && how !== "open") return null;
+      if (d.id === "") return how === "scroll" ? { type: "focus", id: "", how } : null;
+      return typeof d.id === "string" && CARD_ID.test(d.id) ? { type: "focus", id: d.id, how } : null;
+    }
+    case "units": {
+      const units = parseUnits(d);
+      return units ? { type: "units", units } : null;
+    }
+    case "panels": {
+      const kind = clip(d.kind, 40), id = clip(d.id, 80), seq = num(d.seq, 0, 1e9);
+      return id && seq !== null ? { type: "panels", kind, id, seq: Math.round(seq), images: parseImages(d.images) } : null;
+    }
+    case "ask": {
+      const text = clip(d.text, 600).replace(/\s+/g, " ").trim();
+      if (!text) return null;
+      return { type: "ask", card: typeof d.card === "string" && CARD_ID.test(d.card) ? d.card : "", text };
+    }
+    case "snapshot":
+      return typeof d.id === "string" && CARD_ID.test(d.id) ? { type: "snapshot", id: d.id, images: parseImages(d.images) } : null;
+    case "compact":
+      return { type: "compact", on: d.on === true };
+    case "rect": {
+      const box = rect(d.rect);
+      return box && typeof d.id === "string" && CARD_ID.test(d.id) ? { type: "rect", id: d.id, rect: box } : null;
+    }
+    case "viewed": {
+      const view = str(d.view, 600);
+      return view !== null && /^[#?]/.test(view) ? { type: "viewed", view, ok: d.ok === true } : null;
+    }
     default:
       return null;
   }
@@ -122,6 +178,14 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
  * page's own popovers close on it); everything else with a modifier, and the function keys, is
  * offered to the app.
  */
+/**
+ * A plain letter the page handed over because the reading margin is open: the margin's own keys
+ * (next card, accept, doubt…). The page only sends these while the app says they are live.
+ */
+export function marginKey(m: Extract<FrameMessage, { type: "key" }>): string {
+  return !m.ctrlKey && !m.metaKey && !m.altKey && !m.shiftKey && /^[jkadfcrtn]$/.test(m.key) ? m.key : "";
+}
+
 export function appChord(m: Extract<FrameMessage, { type: "key" }>): boolean {
   const mod = m.ctrlKey || m.metaKey;
   if (mod && !m.altKey && !m.shiftKey && /^[acvxz]$/i.test(m.key)) return false;

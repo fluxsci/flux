@@ -38,6 +38,9 @@ quotes its README: the script that builds the page is usually there. Change the 
 those sources and rebuilding in place; the open page reloads by itself, stays on the user's
 view, and finds each comment again by its words or its element (keep an element's `id` when
 you rebuild, and the comment stays on it). Never copy the page somewhere else to edit it.
+On a page built to the Flux Artifact Standard the element is a card (`selector` is `#<card id>`) and
+the item may be a verdict (`#doubt …`, `#follow-up …`): ARTIFACTS.md says what each asks of you
+and where the answer goes (a new card after the one commented on, marked as answering it).
 
 To point the user at a state of the page in a reply, write a Markdown link whose address is a
 view of it, `[recording 12 at K = 5](#rec=12&K=5)`, or another page of the artifact,

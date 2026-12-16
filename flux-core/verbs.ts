@@ -16,6 +16,7 @@ import type { VerbDef, CliArgSpec } from "./registry";
 import { INBOX_VERBS } from "./inboxVerbs";
 import { MODEL3D_VERBS } from './model3dVerbs';
 import { FLUXIMG_VERBS } from './fluximgVerbs';
+import { ARTIFACT_VERBS } from './artifactVerbs';
 import { inboxSession, inboxAuthor, resolveItem } from "./annotations";import { ValidationError } from "./errors";
 import { text } from "./registry";
 import { renderLogEntries } from "../src/lib/project/contextTemplates";
@@ -4351,5 +4352,8 @@ export const VERBS: VerbDef[] = [
 
   // N-dimensional images (fluximg) on Figure canvases.
   ...FLUXIMG_VERBS,
+
+  // Paper's artifacts: start a page built to the standard, check one, list a project's.
+  ...ARTIFACT_VERBS,
 
 ];

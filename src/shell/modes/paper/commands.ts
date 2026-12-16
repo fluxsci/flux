@@ -244,7 +244,8 @@ export const PAPER_COMMANDS: PaperCommandRow[] = [
     keywords: "panel margin sidebar dynamic right rail",
     run: (c) => c.toggleMargin(),
   },
-  { id: "margin-search", title: () => "Search references…", keys: ["Alt+KeyR"], owner: "window", keywords: "find cite reference bibliography", run: (c) => c.summonPane("reference-search") },
+  // Alt+R reads: the document's references, or (an artifact showing in its place) the reading margin of its page.
+  { id: "margin-search", title: (c) => (c.artifactShown() ? "Reading margin" : "Search references…"), keys: ["Alt+KeyR"], owner: "window", keywords: "find cite reference bibliography reading margin artifact plot notes shows means", run: (c) => c.summonPane(c.artifactShown() ? "artifact-reading" : "reference-search") },
   { id: "edit-citation", title: () => "Edit citation at cursor", keys: ["Alt+KeyC"], owner: "window", keywords: "citation group edit references multi cite", run: (c) => c.editCitationAtCursor() },
   { id: "margin-citation-group", title: () => "Citation group", hint: "Margin", keywords: "edit citation group cite references multi", owner: "none", run: (c) => c.summonPane("citation-group") },
   { id: "margin-references", title: () => "References", hint: "Margin", keywords: "bibliography citations library", owner: "none", run: (c) => c.summonPane("bibliography") },

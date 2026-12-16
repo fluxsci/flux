@@ -471,6 +471,85 @@ comment is kept and says *no longer on the page*.
 **Ctrl+Shift+M** still [annotates](../agents/annotations.qmd) whatever is on screen, artifact
 included, when you want to draw on the picture.
 
+## The Flux Artifact Standard: the reading margin, verdicts, the tray {#artifact-standard}
+
+A page built to the [Flux Artifact Standard](../agents/artifact-standard.qmd) (that page says
+what to ask of an agent) is made of *cards*: one
+plot, the question it answers, and one sentence giving the answer. The long text is not on the
+page. It is in a margin beside it, and Flux adds the rest of what you need to review one.
+
+**The reading margin** opens with the page, on its right (**Alt+R**, or the margin key in the
+strip; drag its edge to size it). It reads the plot you are at and follows you as you scroll:
+
+- **What it shows**: what the plot literally is. The axes and units, what one mark is, what the
+  colours and bands mean, what each control does.
+- **What I think it means**: the author's reading of it, with how sure they say they are, what
+  else could produce the picture, and what would change their mind.
+- **How it was computed** (folded until you click it) and the plot's **numbers**.
+
+The two readings are kept apart on purpose, so you can check the first against the plot before
+you weigh the second. A note written before the plot's data was last rebuilt says so. The pin
+at the top of the margin holds it on one plot while you scroll; the line above a plot's title
+reads its section as a whole (what its plots say together), and from there the whole page.
+
+**Numbers in the text are live.** *18 of 24 units* is a link: rest on it and those 18 light up
+in every plot on the page; click and they stay selected, listed in the margin. Click one mark
+in any plot and the margin shows which it is, its numbers and its own plot; **Keep** holds it
+there while you pick another, to compare up to three.
+
+**Controls.** Every plot's switches look and work the same, and the page's address keeps them,
+so a view can be linked to and comes back after a reload. An option the page has not computed
+(*by depth…*) is a request: click it and it goes to your agent as a comment on that plot.
+
+**Verdicts and comments.** With the margin open, single keys work on the plot being read, from
+the margin or from inside the page:
+
+| Key | |
+|---|---|
+| **j** / **k** | Next / previous plot |
+| **a** | **Accept**: you take the result as it stands. Recorded on the plot; nobody is asked to do anything. Press again to take it back |
+| **d** | **Doubt**: say why (or send it with no words). It goes to an agent like a comment |
+| **f** | **Follow up**: something to look into. It goes to an agent like a comment |
+| **c** | Comment on this plot |
+| **n** | Next plot that is new or changed |
+| **r** | Results only, on and off |
+| **t** | Put this plot in the tray, or take it out |
+
+A verdict is an item in the [AI Inbox](../agents/annotations.qmd) on that plot, so an agent
+sees your doubts exactly as it sees your comments. The plot wears what you decided, on the
+page and in the margin, and its comments are listed under its notes.
+
+**A verdict is on what the plot said.** It is recorded with the plot's one-sentence result as
+you read it. If that sentence later reads differently (an agent rebuilt the plot, or you
+switched the page to another experiment), the plot is no longer shown as accepted or doubted.
+The margin then tells you what you decided before and what the plot said then (*You accepted
+this on 15 Dec, when it read: …*), with **Show that view** when it was said on another view
+of the page. Judge the new sentence with the same keys; your earlier verdict is kept, and
+stands again whenever the plot says that sentence again. So on a page with several
+experiments, each is reviewed on its own.
+
+**Answers land where you asked.** When an agent answers a comment with a new plot, the plot
+appears under the one you commented on, marked **Answers your comment**, and the comment's
+thread links to it.
+
+**New since you last looked.** When an agent rebuilds the page, each plot that is new or says
+something different is marked **New** or **Changed**, and the strip counts them: click the
+count to go to them. Looking at a plot for a moment clears its mark. Switching the page's own
+controls never marks anything. While an agent is working on a comment, the plot says who.
+
+**Review** (the margin's third tab) shows where you stand: how many plots you have accepted,
+doubted or still have to judge, and what is new. **Results only** (**r**, or the key in the
+strip) folds every plot down to its title and its one sentence, so the whole page reads as a
+list of findings; click one to open it.
+
+**The tray** (**t**, or the tray key) holds plots from anywhere on the page side by side under
+it, so a plot in section 2 and one in section 9 can be compared without scrolling between
+them. **Ask what these say together** sends that question to your agent; the arrow on a plot
+saves it to the project's `plots` folder, where [Figure](figure.qmd) picks it up.
+
+A page that is not built to the standard works as before: it has comments and the outline, and
+no reading margin.
+
 **What a page may do.** A page is someone's program, so it runs in a compartment of its own: it
 cannot read your project or reach into Flux, and it is kept off the network. If a page asks
 for something from the web (a chart library, a font) the strip says **N blocked**; click that to

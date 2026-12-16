@@ -3,7 +3,7 @@
 import { fluxAiSignal } from "./fluxAiMark";
 import { get, writable, derived } from "svelte/store";
 import { fileBridge, joinPath } from "../../lib/project/types";
-import { ANNOTATIONS_REL, ANNOTATION_IMAGES_REL, foldAnnotations, parseLedger, serializeEvent, makeNote, makeWithdraw, makeAssign, makeRelease, makeReleaseSession,
+import { ANNOTATIONS_REL, ANNOTATION_IMAGES_REL, foldAnnotations, parseLedger, serializeEvent, makeNote, makeResolve, makeWithdraw, makeAssign, makeRelease, makeReleaseSession,
   type AnnotationState, type ContextStamp, type Route, type AnnotationEvent } from "../../lib/project/annotations";
 import { buildInbox, sortForInbox, type InboxItem } from "../../lib/project/inbox";
 import { liveSessions, parsePresence, PRESENCE_DIR_REL, type PresenceSession } from "../../lib/project/presence";
@@ -68,7 +68,8 @@ export async function refreshAnnotations(toastNew = false): Promise<void> {
     if (!toastNew || !previous.has(item.id) || previous.get(item.id) === key) continue;
     const label = item.text.length > 60 ? item.text.slice(0, 57) + "…" : item.text;
     const agent = state.byId.get(item.id)?.resolvedBy ?? item.claimedBy?.name ?? item.lastHolder?.name ?? item.thread.at(-1)?.author ?? "Agent";
-    if (item.status === "resolved") pushToast("success", `${agent} resolved: ${label}`);
+    // Resolved is news once: a resolved item that is then put away, or replied to, is not resolved again.
+    if (item.status === "resolved") { if (!previous.get(item.id)!.startsWith("resolved:")) pushToast("success", `${agent} resolved: ${label}`); }
     else if (item.status === "needs-input") pushToast("info", `${agent} has a question: ${label}`, { action: { label: "Open inbox", run: () => requestInbox(item.id) } });
     else if (item.status === "claimed" && !previous.get(item.id)?.startsWith(`claimed:${item.claimedBy?.id}:`)) pushToast("info", `${agent} claimed: ${label}`);
   }
@@ -156,6 +157,17 @@ export async function addAnnotation(text: string, context: ContextStamp, route: 
     try { await (await import("../inbox/backgroundStore")).startBackgroundRun(ownerRoot, note.id, route.background); }
     catch (e) { pushToast("error", "Annotation saved; background agent could not start", { detail: (e as Error).message }); }
   }
+}
+/**
+ * A mark on something that asks nobody for anything (the reader accepted a result): the note and
+ * its resolve go in one append, so it is never, even for a moment, an open item an agent could claim.
+ */
+export async function addResolvedNote(text: string, context: ContextStamp): Promise<void> {
+  const ownerRoot = root, owner = generation;
+  if (!ownerRoot) throw new Error("Demo project — annotations are not saved");
+  const note = makeNote(text.trim(), structuredClone(context), "human", "none");
+  await append(ownerRoot, [note, makeResolve(note.id, "human", { author: { kind: "human", name: "You" } })]);
+  if (owner === generation) { await refreshAnnotations(); feedbackRevision.update(n => n + 1); }
 }
 export async function withdrawAnnotation(id: string): Promise<void> {
   if (!root) return;

@@ -12,6 +12,18 @@
 export interface MarkdownOptions {
   /** Anchors get this attribute set to "" (the surface intercepts clicks and opens externally). */
   linkAttr?: string;
+  /**
+   * The text is about a page the reader has open: a link whose address is a view of that page
+   * (`#n=3`, `?exp=a#card`) becomes a button carrying the address in this attribute, and the
+   * surface takes the page there. Without it such a link stays text, like every non-web link.
+   */
+  viewAttr?: string;
+  /**
+   * With `viewAttr`: a link that names things on that page by kind and id (`unit:u01,u02`,
+   * `card:c-gain`) becomes a button carrying the name in this attribute (a live number: the
+   * surface selects what it counts).
+   */
+  refAttr?: string;
 }
 
 type Doc = Document;
@@ -20,7 +32,7 @@ const SAFE_URL = /^https?:\/\/[^\s<>"')]+$/i;
 
 // ---- inline --------------------------------------------------------------------------
 
-const INLINE_RE = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\[([^\]\n]+)\]\(([^\s)]+)\)|<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|(\*\*|__)(?=\S)([\s\S]*?\S)\7|(\*|_)(?=\S)([^*_\n]*?\S)\9|~~(?=\S)([\s\S]*?\S)~~|\\([\\`*_{}[\]()#+\-.!~|>])/g;
+const INLINE_RE = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\[([^\]\n]+)\]\(([^\s)]+)\)|<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|(\*\*|__)(?=\S)([\s\S]*?\S)\7|(\*|_)(?=\S)([^*_\n]*?\S)\9|~~(?=\S)([\s\S]*?\S)~~|\\([\\`*_{}[\]()#+\-.!~|>])|<(sup|sub)>([^<>\n]{1,40})<\/\13>/g;
 
 function inlineInto(doc: Doc, parent: Node, src: string, opts: MarkdownOptions, inLink = false): void {
   let last = 0;
@@ -44,6 +56,9 @@ function inlineInto(doc: Doc, parent: Node, src: string, opts: MarkdownOptions, 
       else { const el = doc.createElement("em"); inlineInto(doc, el, m[10], opts, inLink); parent.appendChild(el); }
     } else if (m[11] !== undefined) {
       const el = doc.createElement("s"); inlineInto(doc, el, m[11], opts, inLink); parent.appendChild(el);
+    } else if (m[14] !== undefined) {
+      // The two tags a number needs (10<sup>-5</sup>, F<sub>0</sub>): their text only, never markup.
+      const el = doc.createElement(m[13]); el.textContent = m[14]; parent.appendChild(el);
     } else if (m[12] !== undefined) {
       parent.appendChild(doc.createTextNode(m[12]));
     }
@@ -51,7 +66,26 @@ function inlineInto(doc: Doc, parent: Node, src: string, opts: MarkdownOptions, 
   if (last < src.length) parent.appendChild(doc.createTextNode(src.slice(last)));
 }
 
+const VIEW_URL = /^[#?][^\s<>"'`]{0,300}$/;
+const REF_URL = /^[A-Za-z][\w-]{0,30}:[\w.,:-]{1,1200}$/;
+
 function appendLink(doc: Doc, parent: Node, text: string, url: string, opts: MarkdownOptions): void {
+  if (opts.viewAttr && VIEW_URL.test(url)) {
+    const b = doc.createElement("button");
+    b.setAttribute("type", "button");
+    b.setAttribute(opts.viewAttr, url);
+    inlineInto(doc, b, text, opts, true);
+    parent.appendChild(b);
+    return;
+  }
+  if (opts.refAttr && REF_URL.test(url) && !/^(https?|mailto|file|javascript|data):/i.test(url)) {
+    const b = doc.createElement("button");
+    b.setAttribute("type", "button");
+    b.setAttribute(opts.refAttr, url);
+    inlineInto(doc, b, text, opts, true);
+    parent.appendChild(b);
+    return;
+  }
   if (!SAFE_URL.test(url)) { parent.appendChild(doc.createTextNode(text === url ? url : `${text} (${url})`)); return; }
   const a = doc.createElement("a");
   a.setAttribute("href", url);

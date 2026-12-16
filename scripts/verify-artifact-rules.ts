@@ -310,7 +310,7 @@ try {
   h.eq(odd, "next", "a request the route cannot parse is passed on, never thrown");
 } finally { await new Promise((resolve) => httpServer.close(resolve)); }
 const fixture = await listArtifacts(path.join(repo, "scripts/fixtures/artifacts"));
-h.eq(fixture.artifacts.map((a: { rel: string; title: string; pages: string[] }) => `${a.rel}=${a.title} (${a.pages.length})`).sort(), ["explorer=Growth explorer (2)", "reports/summary.html=Summary of the & first run (1)"], "the dev fixture's artifacts are the two the GUI gate opens");
+h.eq(fixture.artifacts.map((a: { rel: string; title: string; pages: string[] }) => `${a.rel}=${a.title} (${a.pages.length})`).sort(), ["explorer=Growth explorer (2)", "reports/summary.html=Summary of the & first run (1)", "study=Stimulus responses (example) (1)"], "the dev fixture's artifacts are the three the GUI gates open");
 
 // ---------------------------------------------------------------------------------------------
 h.section("G. Source shape");

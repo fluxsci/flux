@@ -8,10 +8,11 @@
   import { annotationRoute, rememberRoute } from "../../../agent/annotationStore";
   import { describeRoute, type Route } from "../../../../lib/project/annotations";
   import { messageParts, threadSubject, type ArtifactTarget, type ArtifactThread, type ThreadPlace } from "../../../../lib/artifacts/comments";
+  import { verdictOf } from "../../../../lib/artifacts/cards";
   import type { CommentMessage } from "../comments/comments";
   import "../margin/marginKit.css";
 
-  let { thread = null, draft = null, place = "here", lead = false, inRail = false, onSend, onCancel, onReply, onResolve, onReopen, onDelete, onGo, onLink, onInbox, onFocus }: {
+  let { thread = null, draft = null, place = "here", lead = false, inRail = false, seed = "", allowEmpty = false, placeholder = "", sendLabel = "", lede = "", answer = null, onAnswer, onSend, onCancel, onReply, onResolve, onReopen, onDelete, onGo, onLink, onInbox, onFocus }: {
     /** An existing comment, or … */
     thread?: ArtifactThread | null;
     /** … the target of one being written. */
@@ -21,6 +22,16 @@
     lead?: boolean;
     /** Listed beside the page (where "Show" takes the page to it) and not in the card on its mark. */
     inRail?: boolean;
+    /** A new comment: the words it starts with, whether it may go with none, and its own hint and labels. */
+    seed?: string;
+    allowEmpty?: boolean;
+    placeholder?: string;
+    sendLabel?: string;
+    /** What the first line calls a new comment, in place of "New comment on" (a verdict says "Doubt"). */
+    lede?: string;
+    /** The page has a card made to answer this comment: its title. */
+    answer?: string | null;
+    onAnswer?: () => void;
     onSend?: (text: string, route: Route) => void;
     onCancel?: () => void;
     onReply?: (text: string) => void;
@@ -35,6 +46,9 @@
     onFocus?: () => void;
   } = $props();
 
+  const verdict = $derived(thread ? verdictOf(thread.item.text) : null);
+  const SAID = { accept: "Accepted.", doubt: "Doubted, with no reason given.", follow: "To follow up." };
+  const ON = { accept: "Accepted:", doubt: "Doubt on", follow: "Follow-up on" };
   const target = $derived(draft ?? thread!.target);
   const subject = $derived(threadSubject(target));
   const model = $derived({
@@ -42,7 +56,8 @@
     draft: !thread,
     resolved: thread?.resolved ?? false,
     anchor: { start: 0, end: 0, quote: subject.text, prefix: "", suffix: "" },
-    messages: (thread?.item.thread ?? []).map((m) => ({ author: m.author, body: m.text, createdAt: m.ts, kind: m.kind })),
+    // A verdict is a comment whose text begins with its tag: the reader sees it in words.
+    messages: (thread?.item.thread ?? []).map((m, i) => ({ author: m.author, body: i === 0 && verdict ? verdict.text || SAID[verdict.verdict] : m.text, createdAt: m.ts, kind: m.kind })),
   });
   let routeOpen = $state(false);
   const route = $derived($annotationRoute);
@@ -86,7 +101,7 @@
 
 <div class="athread" data-artifact-thread={model.id} data-place={place}>
   <p class="about mk-clip" title={subject.text}>
-    <span class="mk-eyebrow">{thread ? "On" : "New comment on"}</span>
+    <span class="mk-eyebrow" data-verdict={verdict?.verdict}>{thread ? (verdict ? ON[verdict.verdict] : "On") : lede || "New comment on"}</span>
     {#if subject.kind === "passage"}<q>{subject.text.trim()}</q>{:else}<span class="what">{subject.text}</span>{/if}
   </p>
   {#if thread && (place === "other-page" || place === "other-view" || place === "lost")}
@@ -96,7 +111,10 @@
       {:else}<span title="The page was rewritten and this is no longer in it. The comment and its picture are kept.">no longer on the page</span>{/if}
     </p>
   {/if}
-  <CommentThreadView thread={model} {api} {lead} editable={false} {recipient} {body} {more} {about} onDone={none} />
+  {#if thread && answer}
+    <button class="answer" onclick={onAnswer} title="The page has a new card made to answer this comment. Go to it."><span class="mk-eyebrow">Answered by</span><span class="t mk-clip">{answer}</span><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 5h6M5.500 2.500L8 5 5.500 7.500" /></svg></button>
+  {/if}
+  <CommentThreadView thread={model} {api} {lead} editable={false} {recipient} {body} {more} {about} {seed} {allowEmpty} {placeholder} {sendLabel} onDone={none} />
 </div>
 
 <style>
@@ -106,6 +124,10 @@
   .about q, .about .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .about q { font-style: italic; quotes: "“" "”"; }
   .about .what { color: var(--c-tx-2); }
+  /* A verdict's thread says which, in the verdict's own colour (the margin's keys and the page's marks use the same). */
+  .about [data-verdict="doubt"] { color: color-mix(in oklab, var(--flx-yellow-600) 78%, #000); }
+  .about [data-verdict="follow"] { color: var(--flx-blue-600); }
+  .about [data-verdict="accept"] { color: var(--flx-olive-600); }
   .where { margin: -3px 0 0; font-size: var(--ts-xs); color: var(--c-tx-faint); font-style: italic; }
   .where button { padding: 0; border: 0; background: none; font: inherit; color: var(--pane-c); cursor: var(--cursor-cross-hover); text-align: left; }
   .where button:hover { text-decoration: underline; }
@@ -127,5 +149,11 @@
   .viewlink { display: inline-flex; align-items: baseline; gap: 3px; margin: 0 1px; padding: 0 5px; border: 1px solid color-mix(in oklab, var(--pane-c) 40%, transparent); border-radius: var(--r-ui); background: color-mix(in oklab, var(--pane-c) 7%, transparent); color: var(--pane-c); font: inherit; font-size: .95em; cursor: var(--cursor-cross-hover); }
   .viewlink:hover { background: color-mix(in oklab, var(--pane-c) 15%, transparent); border-color: var(--pane-c); }
   .viewlink svg { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-  .viewlink:focus-visible, .route:focus-visible, .where button:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+  .viewlink:focus-visible, .route:focus-visible, .where button:focus-visible, .answer:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+  /* The page answered with a card of its own: one line that takes you to it. */
+  .answer { display: flex; align-items: baseline; gap: 7px; min-width: 0; margin: -2px 0 0; padding: 5px 8px; border: 1px solid color-mix(in oklab, var(--c-success) 45%, transparent); border-radius: var(--r-1); background: color-mix(in oklab, var(--c-success) 8%, transparent); color: var(--c-tx); font: var(--ts-xs) var(--font-serif); text-align: left; cursor: var(--cursor-cross-hover); transition: background 70ms linear; }
+  .answer:hover { background: color-mix(in oklab, var(--c-success) 15%, transparent); }
+  .answer .mk-eyebrow { color: var(--c-success); flex: none; }
+  .answer .t { flex: 1 1 auto; font-weight: 600; }
+  .answer svg { flex: none; align-self: center; fill: none; stroke: var(--c-success); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 </style>

@@ -42,6 +42,7 @@ const ON_DEMAND: [string, string][] = [
   ["writing", "MANUSCRIPT.md"],
   ["comments, annotations, the inbox, watching, live pairing", "REVIEW.md"],
   ["slides", "SLIDES.md"],
+  ["artifacts (HTML pages of exploratory analysis the user reviews in Paper)", "ARTIFACTS.md"],
   ["the library / the reader", "LIBRARY.md"],
   ["an end-to-end analysis → figures → write-up", "WORKFLOW.md"],
   ["any verb", "CLI-REFERENCE.md (or `flux help`)"],

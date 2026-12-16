@@ -173,6 +173,7 @@ The established shared cores — extend these, don't duplicate them:
 | Document discovery, nested folders, creation/moves and relative-link preservation; order and removal policy | `src/lib/project/documentFiles.ts` + `docOrder.ts` | `verify-paper-files.ts`, `verify-doc-order.ts`, `verify-doc-delete.ts`, `verify-paper-files-gui.mjs` |
 | Which folders hold documents (project.json `documentRoot`, legacy fallback, the standard `paper/` + `manuscript/`) and which project paths the Electron watcher watches and routes to which `fs:changed` subsystem — the watch list and the classifier both derive from ONE route table | `electron/documentRoots.js` (dependency-free ESM: discovery imports it, main loads it) + `electron/projectWatchRules.js` (main's `watch:setRoot` / `subsystemFor`) | `verify-project-watch-rules.ts` (every routed path is watched; every document and sidecar the shipped discovery finds is watched; main.cjs source shape), `verify-paper-comment-watch-electron.cjs` (real app + real CLI) |
 | Paper's artifacts: what an artifact is, which request paths may be served, the page policy, the bridge script; the lister and file server; the frame protocol; the rail rows and the `artifact` target | `electron/artifactRules.js` (dependency-free ESM) + `electron/artifactServe.cjs` (Node IO, used by Electron's `ipc/artifacts.cjs` AND the dev server's `scripts/lib/artifactDevRoutes.mjs`); `src/lib/artifacts/{frameProtocol,tree}.ts`; `project/targets.ts` | `verify-artifact-rules.ts` (pure), `verify-paper-artifacts-gui.mjs` (ui, `paper-gate`), `verify-artifacts-electron.cjs` (real protocol, origin, process, watcher) |
+| The Flux Artifact Standard (what an analysis page is built to): the kit and template every page carries; the scaffold and the headless check; what a page says of its cards, the reader's verdicts, and what is new since they last looked | `resources/flux-artifact/{kit,template}/` (the page's side, plain ES5 + CSS, embedded as `electron/artifactKit.gen.cjs` by `scripts/gen-artifact-kit.mjs`); `flux-core/artifactStandard.ts` + `artifactVerbs.ts` (`artifact-new`, `artifact-check`, `artifacts`, `artifact-standard`); `src/lib/artifacts/cards.ts` (pure: parsers, verdicts, `judgeFresh`); the standard itself is `resources/flux-context/ARTIFACTS.md` | `verify-artifact-standard.ts` (pure, real Chrome: what ships is in sync, the model, the check names each way a page breaks the standard, the kit and bridge end to end), `verify-paper-artifact-standard-gui.mjs` (ui, `paper-gate`: the margin, keys, verdicts, review, tray, answers) |
 | Per-range text formatting (normalize, toggle, remap across edits, segment) | `src/lib/textRuns.ts` | `verify-text-runs.ts`, `verify-text-runs-gui.mjs` |
 | Annotation ledger, claims, routes and exact targets | `src/lib/project/annotations.ts` + `targets.ts` | `verify-annotation-core.ts` (also covers presence and inbox model primitives) |
 | Inbox filtering, packets, recipient order and session work | `src/lib/project/inbox.ts` + `agentRouting.ts` + `presence.ts` | `verify-inbox.ts`, `verify-inbox-wait.ts`, `verify-presence.ts`, `verify-agent-routing.ts` |
@@ -4140,6 +4141,86 @@ the document. The reader comments on a page in the page; a comment is an Inbox i
   `scripts/fixtures/artifacts` (`FLUX_DEV_ARTIFACT_DIR=<dir>` adds a real folder as the linked root).
   There a page is same-site with the app, so the frame is sandboxed WITHOUT `allow-same-origin`.
 
+### The Flux Artifact Standard: analysis pages and the reading margin (2026-12-15)
+
+The standard is `resources/flux-context/ARTIFACTS.md` (agents: `flux artifact-standard`; people:
+`docs/agents/artifact-standard.qmd`). Read it before touching any of this: it is the contract, and pages
+that follow it live outside this repository, for years.
+
+- **The DOM is the record.** A page says everything in its own markup: `<html data-flux-artifact="1">`,
+  cards `[data-af-card][id]`, notes as `<script type="text/markdown" data-af-note="shows|means|how">`
+  children, facts as `<script type="application/json" data-af-facts>`, `data-af-rev|since|status|answers`,
+  sections `[data-af-section][id]`, units `data-af-unit="kind:id"`, live numbers `data-af-ref`.
+  The kit only writes that markup (`fluxArtifact.card`, `fluxArtifact.notes`) and draws from it. So a page
+  with NO kit that writes the attributes by hand still gets the margin, and the bridge
+  (`electron/artifactRules.js`, "cards" block) reads cards with no knowledge of the kit. Never
+  add a fact about a card that lives only in a JS object.
+- **Three layers, one direction.** The kit (the page's own script) → DOM `CustomEvent("flux-artifact")`
+  → the bridge → `postMessage` → `frameProtocol.ts` → the app; and back as `kit` messages the
+  bridge re-dispatches as `CustomEvent("flux-artifact:host")`. The kit never posts to the app itself
+  and the app never reaches into the page. New page-to-app facts are new strictly parsed
+  `FrameMessage`s (`cards.ts` parsers: ids are `CARD_ID`, text is clipped, pictures are PNG or
+  SVG data addresses and nothing else).
+- **The kit's look is opt-in** (`<body class="af-body">`); its behaviour hangs on `data-af-*`. A
+  page with a stylesheet of its own keeps it. `verify-artifact-standard` A pins that the kit styles no bare
+  element.
+- **Notes are data, never markup.** The kit's Markdown renderer and the app's (`markdownDom.ts`,
+  `NoteText.svelte`) both build DOM nodes; neither sets `innerHTML` from a note. Links are kept
+  only when they go INTO the page (`#…`, `?…`) or name units (`unit:a,b` → a live number).
+- **Verdicts are Inbox items**, like every comment: text beginning `#accept`, `#doubt …`,
+  `#follow-up …` on the card as the target's element (`#card-id`, `what: "plot"`). Accept is a
+  note and its resolve in ONE append (`addResolvedNote`), so it is never an open item an agent
+  could claim. Taking an acceptance back ARCHIVES it: the ledger ignores `withdraw` on a resolved
+  item. No second store, no agent-side change.
+- **A verdict is on what the plot said, not on its box.** A card's target records `element.said`
+  (`saidOf`: the result sentence in plain words). A verdict stands only while the card's result
+  equals it (`onWhatItSays`); otherwise `reviewOf` files it under `review.earlier[card]` and the
+  margin says it in words ("You accepted this on …, when it read: …", with the view). A new
+  verdict clears only the verdicts on the current sentence. This is what makes one page with
+  several datasets reviewable: the same card id holds in one experiment and is a null result
+  in the other. A thread that recorded no sentence is on the card whatever it says.
+- **The kit and the bridge must find a card's title in the same place.** The kit accepts a
+  page's own markup (`.head .title`, a heading), the bridge reads the DOM without the kit, and
+  when the two lists differed the margin showed the card's id. `cardTitleEl` in the bridge
+  mirrors the kit's `titleEl`; the kit stamps `data-af-title` on a title it writes into the
+  page's own element. Change both together; `verify-artifact-standard` E pins it with a `.head .title` card.
+- **`hidden` means not on the page** (a card that does not apply to the dataset shown): the kit's
+  `cards()`, the bridge's read and the check all skip it. **The findings list is generated**
+  (`data-af-findings`, `fillFindings`): from the cards' own result sentences, so the summary
+  cannot drift from the plots.
+- **New and changed** (`cards.ts` `judgeFresh`). Each card has a signature (`sig`: a hash of its
+  `rev`, its result sentence and its shows and means notes; the bridge computes it). What the reader has seen is localStorage
+  `flux.artifact.seen:<artifact>:<page>` = `{cardId: [sigs…]}` (the last 16: a page's own
+  switch gives a card several states). Only a rebuild is news, and a page cannot say "I was
+  rebuilt", so the three ways cards change are told apart: a first visit takes everything as
+  seen; a load with no hand on the page is judged against what was seen (afresh at each settle,
+  so a page that fills in by stages ends right); once the reader has used the page in this load
+  (the bridge sets `acted` on the cards report after a trusted pointer or key event) what a card
+  says is their doing and is taken as seen, while marks already up stay until they have looked.
+  A card is "looked at" after 2.2 s as the margin's subject, by a verdict or a comment on it, or
+  by "Mark all seen". Cards are judged 700 ms after the page stops changing, never while its
+  loading screen (`.af-loading`, `#loading`) is up.
+- **The reading line.** The bridge reports the card on the line two fifths down the frame
+  (`cardAtLine`) when the READER scrolls. Everything else that moves the line is silent: the
+  app sending the page to a card (`focus` + `reveal`), to a section or the top (`quiet: true`),
+  and a resize of the frame (the tray or the margin opening). Each of those was a bug first: the
+  margin jumped off the thing the reader had just asked for. A scroll is never lost to a resize.
+- **Keys.** `j k a d f c r t n` are the margin's (`marginKey`). The margin and the tray are
+  focusable (`tabindex="-1"`) so the keys work after a click in them; from inside the page the
+  bridge forwards plain letters only while the app says the margin is open (`keys`), never from
+  a field. After a draft is sent or dropped the keyboard goes back to the margin.
+- **What ships is generated.** `electron/artifactKit.gen.cjs` and `electron/fluxContextDocs.gen.cjs`
+  are built from `resources/`; `scripts/fixtures/artifacts/study` is exactly what
+  `artifact-new` writes for the title "Stimulus responses (example)" and date 2026-12-15. After
+  ANY edit under `resources/flux-artifact/`: `node scripts/gen-artifact-kit.mjs`, then write the
+  fixture again (`artifactNew(dir, {title, date, force: true})`), or `verify-artifact-standard` A fails.
+  The dev server caches the bridge: restart it after an edit to `artifactRules.js`.
+- **The check is the kit's own.** `flux artifact-check` serves the folder on a local port with
+  the app's page policy, loads it in headless Chrome over the DevTools pipe (no window, no
+  port), and runs `fluxArtifact.selfcheck()` in the page. Every evaluate has a timeout: a page whose
+  script loops is reported ("never returns"), it cannot hang the check. Bump the kit's `VERSION`
+  when the contract changes; `artifact-new --update` replaces the two kit files and nothing else.
+
 ### fluximg: N-dimensional images (2026-11-19)
 
 The on-disk contract is `docs/fluximg/SPEC.md` (fluximg/1); every module under `src/lib/fluximg/`
@@ -6675,17 +6756,51 @@ would paint over the factor). The same holds for `transform`: a CSS transform re
 node's `transform` attribute, which is why `effectNode` wraps a leaf that carries one. Gate:
 `verify-slide-guide-edge-fade.ts`.
 
+**The Flux Artifact Standard (2026-12-15):**
+
+- **The dev server caches the bridge.** `electron/artifactRules.js` is read once when the Vite
+  dev server starts: after an edit to the bridge, restart the server, or every GUI gate tests
+  the old one and passes or fails for the wrong reason.
+- **The app's own scroll is not the reader's.** Anything that scrolls the page from the app
+  (reveal a card, go to a section, "read the page as a whole", a frame resize when the margin
+  or the tray opens) moves the reading line, and the bridge would report the card now under it
+  as "the reader went here". Every such path must be silent (`quiet`, `reveal`, the resize
+  listener); a new one that is not will make the margin jump to a plot the reader did not ask
+  for.
+- **`withdraw` on a resolved item is ignored by the ledger.** An acceptance is a note that is
+  resolved in the same append: taking it back is `archive`, never `withdraw` (which appears to
+  work until the next reload).
+- **A seen record must not be created by a verdict.** `markSeen` before the first settle (the
+  first 700 ms of a first visit) used to save `{}`, and the first settle was then judged as a
+  return visit: every other plot "New". It returns early while there is no record.
+- **A regex with the `g` flag shared across a recursion loops forever** (`lastIndex` is reset
+  under the outer loop). The kit's inline renderer makes a fresh `RegExp` per call.
+- **`.tray` is not the tray.** The margin's tray key is `button.vkey.tray`; select the tray as
+  `section.tray`. The same for any class that names both a thing and the key for it.
+- **`page.evaluate` in a `.ts` gate: no named inner functions.** tsx wraps them in `__name(…)`,
+  which the page does not have.
+- **`run-verifies --only` takes ONE substring,** not a comma list ("Nothing to run").
+- **A linked folder in the dev server's environment** (`FLUX_DEV_ARTIFACT_DIR`) adds artifacts
+  to the rail: the artifact GUI gates count rows and fail. Start the server without it for
+  gates.
+
 ## 10. Current state & deliberate deferrals (don't "fix" these)
 
-- **Paper's artifacts: what is deliberately not built (2026-11-24).** An `artifact.json` beside a
-  page that names its build command; a `flux artifacts` verb and a line in the connect brief
-  telling an agent where the project keeps them (flux-core does not read `artifactDirs` yet: a
-  linked folder is found only through the app); an agent STARTING a comment on a page (it answers
-  and resolves the reader's); private comments (every page comment is in the Inbox; Paper's
-  "Just for me" has no ledger equivalent), editing a sent comment, and tags; promoting a page's
-  panel into a Flux figure; a zoom control for the page. Canvas plots and points of plots that
-  are not Plotly are picked as the element only. WebGL inside a page was not exercised (the
-  harnesses have no GPU); nothing in the frame's policy withholds it.
+- **Paper's artifacts and the Flux Artifact Standard: what is deliberately not built (2026-11-24, revised
+  2026-12-15).** An `artifact.json` beside a page that names its build command (so "rebuild"
+  stays the agent's business: Flux never runs a page's build); an agent STARTING a comment on a
+  page (it answers and resolves the reader's); private comments (every page comment and verdict
+  is in the Inbox; Paper's "Just for me" has no ledger equivalent), editing a sent comment, and
+  tags; a zoom control for the page. Canvas plots and points of plots that are not Plotly are
+  picked as the element only. WebGL inside a page was not exercised (the harnesses have no
+  GPU); nothing in the frame's policy withholds it. Pages built to the standard: what the reader has seen is kept
+  in this machine's localStorage, per page, NOT in the project (a second machine starts with
+  everything seen); a card's seen states are not keyed by the page's view, so a rebuild of a
+  state the reader is not on is absorbed when they switch to it; the tray's plot goes to
+  `plots/` as a picture (SVG when the page draws SVG, else PNG), not as a re-runnable fluxplot;
+  `artifact-check` needs a Chrome on the machine (`FLUX_CHROME`), it does not use Electron.
+  Built since the first list: the `flux artifacts` verb and the connect-brief line (flux-core
+  now reads `artifactDirs`).
 - **Release 2 follow-up F3 traps (2026-10-23).** (a) "**A transform is compiled against the element's BASE
   asset.** Every controller of a slide is built at mount, in story order, while the live content shows the base
   asset: anything a driver reads from the live DOM at compile time (a mark's polygon) is the BASE's, whatever the
@@ -14413,3 +14528,26 @@ The docs name Lighttable without a link until its repository exists.
 - **A removed directory leaves ignored build output behind.** After pulling this change an
   existing checkout still has `lighttable/node_modules` and `lighttable/dist`; the root ignore
   patterns hide them, so `git status` stays clean. Delete the folder by hand.
+
+### 2026-12-15 — The Flux Artifact Standard for analysis pages, and the reading margin (Claude Fable 5.2, `paper/artifact-standard`)
+**Work:** The owner reviews agent-made exploratory-analysis pages in Paper and wanted that made a central feature with a convention any agent can follow. An artifact built to the new standard is made of cards (a plot, the question, one result sentence); for each the agent writes what the plot shows and what it thinks it means, kept apart, and Paper shows them in a reading margin that follows the plot the reader is at. On top of that: single-key verdicts that are Inbox items, an answer plot placed under the plot that was asked about, "new / changed since you last looked", one selection across plots with live numbers, results only, and a tray. For agents: the standard (`ARTIFACTS.md`, in the connect brief), a kit and template (`flux artifact-new`), a headless check (`flux artifact-check`), `flux artifacts`. The owner's whisker-stimulation page was brought to the standard as the reference.
+**Learnings:**
+- Promoted to §2 (the Flux Artifact Standard row), §4 "The Flux Artifact Standard" and §10 (what is not built).
+- **Write the gate before you trust the feature; it found seven bugs the drive scripts had not.** "Read the page as a whole" snapped back to a plot (the app's own scroll was reported as the reader's); opening the tray moved the margin off the plot (a frame resize moves the reading line); the keys died after sending a doubt (the keyboard was left on `body`); taking back an acceptance did nothing after a reload (`withdraw` is ignored on a resolved item); a verdict given in the first 700 ms of a first visit made every other plot "New" (a seen record was created from nothing); a doubt showed its raw `#doubt` tag; a section's name carried its notes. Each came from writing down, as an assertion, what the reader should see next.
+- **"Changed since you last looked" cannot be one signature per card.** A page with a switch of its own (another experiment) changes what every card says: one flip marked everything Changed. What is news is a rebuild, and a rebuild is told apart by HOW the cards changed (no hand on the page since it loaded), not by what changed. See `judgeFresh`.
+- **A shared regex with the `g` flag in a recursive function loops forever.** The kit's inline Markdown renderer recursed into a link's label with the same `RegExp` object, so `lastIndex` was reset under the outer loop. The page hung, and so did the first `artifact-check`, which had no timeout on its evaluate. Both are fixed; the check now reports "the page's script never returns".
+- **Selectors in gates: a class name is not unique because you only meant one thing by it.** `.tray` matched the tray AND the margin's `vkey tray` key, so "the tray closes" could never pass. Anchor on the element (`section.tray`).
+- **A dev-server gate inherits the dev server's environment.** `FLUX_DEV_ARTIFACT_DIR` set for a manual check added a third artifact to the rail and failed two unrelated assertions. Run gates against a server started the way the runner starts it.
+- **tsx rewrites a named arrow function inside `page.evaluate` to call `__name`,** which does not exist in the page: "ReferenceError: __name is not defined". Keep the functions you pass to the page free of inner named functions.
+- **The standard was tested by handing it, alone, to a fresh agent** with a real 30-card page to convert. What it asked about or got wrong went back into `ARTIFACTS.md`. Do this again whenever the standard changes: the author cannot see what the text leaves out.
+- **Converting a real page was the best review the standard got.** A subagent brought the owner's 33-card, two-experiment page to it and reported every gap. What came back and was fixed in the same pass: verdicts leaked between experiments (now per sentence, above); the margin showed card ids (title lookup, above); the kit's own pane kept the other experiment's words (it re-renders when `card()` changes the card it shows); the hand-written findings list drifted (now generated); `artifact-check --shot` cut a long page at 16000 px without saying so (it says so, and `--card` pictures one plot); and the standard gained sections on several datasets on one page, binding a page's existing switches to `fluxArtifact.state`, the Markdown subset, live-number limits and `card()`'s merge rules.
+- **A reader's click before the first judgement must not count as "the reader used the page".** A press while a rebuilt page was still filling in made that load "used", so nothing was marked Changed. `usedInLoad` is set only after that load has been judged once (`judgedLoad === shownKey`). The GUI gate holds a page's loading screen up, clicks, and expects the marks.
+- **A gate step that scrolls can move the margin.** Bringing a control into view scrolls the page, the margin follows the reading line, and the next "the margin reads X" passed or failed with the layout of the moment (four failures in a row, then five passes). After any scroll, say which card is meant (press its reading key) before asserting on the margin.
+**Gates:** `verify-artifact-standard.ts` (pure, 143 checks), `verify-paper-artifact-standard-gui.mjs` (ui, `paper-gate`, 78), `verify-paper-artifacts-gui.mjs` (68), `verify-artifact-rules.ts` (176), `verify-artifact-bridge-browser.ts` (26), `verify-artifacts-electron.cjs` (real app, window-free), `verify-registry-parity.ts` (four verbs), `verify-context-scheme.ts`.
+
+### 2026-12-16 — The standard gets its name: the Flux Artifact Standard (Claude Fable 5.2, `paper/artifact-standard`)
+**Work:** The owner named it before anything was pushed, so the name went into the contract everywhere at once. A page's mark is `<html data-flux-artifact="1">`; the kit is `flux-artifact.js` / `flux-artifact.css` and `window.fluxArtifact`; its events are `flux-artifact` (page → Flux) and `flux-artifact:host` (Flux → page). The `af-` class prefix and the `data-af-` attributes are unchanged. Sources: `resources/flux-artifact/`, `flux-core/artifactStandard.ts`, `flux-core/artifactVerbs.ts`, `electron/artifactKit.gen.cjs`, `scripts/gen-artifact-kit.mjs`; people read `docs/agents/artifact-standard.qmd`.
+**Learnings:**
+- **A name in a contract is free to change before the first push and not after.** Pages live outside this repository; the bridge reads one attribute name and keeps no alias for another.
+- **Three things are derived from the kit and must be regenerated together:** `node scripts/gen-artifact-kit.mjs`, `node scripts/gen-flux-context.mjs`, and the dev fixture `scripts/fixtures/artifacts/study` (it is `artifact-new`'s output, byte for byte; `verify-artifact-standard.ts` section A holds all three). Restart a dev server afterwards: it caches the bridge.
+**Gates:** counts unchanged: `verify-artifact-standard.ts` 143, `verify-paper-artifact-standard-gui.mjs` 78, `verify-paper-artifacts-gui.mjs` 68, `verify-artifact-rules.ts` 176, `verify-artifact-bridge-browser.ts` 26.

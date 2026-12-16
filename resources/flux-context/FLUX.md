@@ -76,6 +76,7 @@ The Flux AI Bundle ships the interfaces an agent uses:
 | Refresh hook | Setup-managed change notices; details from `read_delta`. |
 | Live bridge | Selection and undoable edits in the open app. |
 | Project inbox | Annotations, comments and claims: `list_inbox`, REVIEW.md. |
+| Artifacts | HTML pages of exploratory analysis the user reviews in Paper: `list_artifacts`, `create_artifact`, `check_artifact`, ARTIFACTS.md. |
 
 ```
 <FluxConfig>/                    # normally ~/FluxConfig; use resolved path
