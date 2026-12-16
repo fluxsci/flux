@@ -4204,7 +4204,17 @@ that follow it live outside this repository, for years.
   (`cardAtLine`) when the READER scrolls. Everything else that moves the line is silent: the
   app sending the page to a card (`focus` + `reveal`), to a section or the top (`quiet: true`),
   and a resize of the frame (the tray or the margin opening). Each of those was a bug first: the
-  margin jumped off the thing the reader had just asked for. A scroll is never lost to a resize.
+  margin jumped off the thing the reader had just asked for. A scroll is never lost to a resize:
+  a size change is read quietly only while the page is still where it was when the line was
+  last read (`lineY`); if it has been scrolled since, that read speaks, because the scroll's
+  own event would find the card already noted and say nothing.
+- **A report can be older than the app's last move.** A scroll report leaves the page 70 ms
+  after the scroll and crosses to the app as a message; the app may have sent the page
+  somewhere in between. So the app numbers its own moves (`move` on the message that makes
+  one; `goSubject` in `ArtifactView.svelte`), the bridge says in each scroll report the last
+  move it had carried out (`after`), and the app drops a scroll report with `after` below its
+  own count (`staleScroll`). A move the page never received stops counting after 4 s and on a
+  newly loaded page, so the margin cannot stop following for good.
 - **Keys.** `j k a d f c r t n` are the margin's (`marginKey`). The margin and the tray are
   focusable (`tabindex="-1"`) so the keys work after a click in them; from inside the page the
   bridge forwards plain letters only while the app says the margin is open (`keys`), never from
@@ -6766,7 +6776,9 @@ node's `transform` attribute, which is why `effectNode` wraps a leaf that carrie
   or the tray opens) moves the reading line, and the bridge would report the card now under it
   as "the reader went here". Every such path must be silent (`quiet`, `reveal`, the resize
   listener); a new one that is not will make the margin jump to a plot the reader did not ask
-  for.
+  for. Silence at the moment of the move is not enough: a report already on its way arrives
+  after it. A new path that moves the page must go through `goSubject`, or number its move the
+  same way.
 - **`withdraw` on a resolved item is ignored by the ledger.** An acceptance is a note that is
   resolved in the same append: taking it back is `archive`, never `withdraw` (which appears to
   work until the next reload).
@@ -14553,3 +14565,12 @@ The docs name Lighttable without a link until its repository exists.
 - **A gate that keeps off the machine's config must do it for Windows too.** `verify-artifact-standard.ts` set `HOME` and `XDG_CONFIG_HOME` and wrote `preferences.json` under them; on Windows Flux reads `APPDATA`, so the listing never saw the linked folder (the one check red in `test-windows`). Set `APPDATA` with `XDG_CONFIG_HOME`, write the file where `userDataDir()` (electron/fluxPaths.cjs) says it is, and compare paths with `path.isAbsolute` and forward slashes, never `startsWith("/")`.
 - **Three things are derived from the kit and must be regenerated together:** `node scripts/gen-artifact-kit.mjs`, `node scripts/gen-flux-context.mjs`, and the dev fixture `scripts/fixtures/artifacts/study` (it is `artifact-new`'s output, byte for byte; `verify-artifact-standard.ts` section A holds all three). Restart a dev server afterwards: it caches the bridge.
 **Gates:** `verify-artifact-standard.ts` 144 (one more: its preferences are inside its scratch folder), `verify-paper-artifact-standard-gui.mjs` 78, `verify-paper-artifacts-gui.mjs` 68, `verify-artifact-rules.ts` 176, `verify-artifact-bridge-browser.ts` 26.
+
+### 2026-12-16 — Two races in the reading margin, found by one red check in CI (Claude Fable 5.2, `paper/artifact-standard`)
+**Work:** `ui-gate` failed once on `verify-paper-artifact-standard-gui.mjs` (a wait for the margin's whole-page reading) on a commit that touched no product code. Slowing the test browser's CPU six times reproduced it one run in three, and a second failure beside it. Both were the product. (1) A scroll report already on its way when the reader asked for a section arrived after the move and pulled the margin back to a plot. The app now numbers its own moves and the bridge says which one a report comes after. (2) A scroll made just before a size change was read (the tray opening, then a scroll) was noted silently by that read and never reported. A size change is now quiet only while the page has not been scrolled since the line was last read.
+**Learnings:**
+- **A check that fails once on a slow runner is a reader on a slow machine.** Reproduce it before calling it a flake: `page.emulateCPUThrottling(6)` on a copy of the gate, a dozen runs. Then log the messages with the fix switched off until a natural failure shows the cause (here `after: 0` against move 1, 30 ms after the move), so the fix is known to cover what happened and not only what was guessed.
+- **A message that reports state is about the past.** "Is this the reader or the app?" cannot be settled by the sender being silent at the moment of the move; the receiver needs to know which of its own requests the report comes after. A counter in both directions settles it; a timeout alone only narrows the window.
+- **Prove a race check fails without the fix, and find out why when it does not.** The first bridge check passed with the fix off three runs in four: an earlier read was still waiting its turn and swallowed the size change. Leaving the page alone for 120 ms first made it fail five runs in five without the fix. To order a timer before a scroll's own event, scroll inside `requestAnimationFrame` (that frame's scroll events have already gone out, so the event waits a frame, 16.7 ms) with the timer due in the next few milliseconds.
+- **A function given to `frame.evaluate` from a `tsx` script must not declare named functions inside it.** The compiler wraps them in a helper (`__name`) the page does not have. Give the snippet as text.
+**Gates:** `verify-artifact-standard.ts` 146 (two more: `after` in the parsed report, and the scroll that lands while a size change is being read), `verify-paper-artifact-standard-gui.mjs` 79 (one more: a scroll reported before the move does not pull the margin back). Each new check fails with its fix switched off.

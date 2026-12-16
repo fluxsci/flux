@@ -154,6 +154,7 @@
     usedInLoad = false; // what the reader did in the page this one replaces is not why this one differs
     if (next.cards) takeCards(next.cards); else if (pageCards.cards.length) takeCards(NO_CARDS);
     inCard = new Map(); units = null; unitImages = []; scrollCard = "";
+    movedAt = 0; // a new document has carried out none of the app's moves: nothing it says is stale
     place = { page: next.page ?? place.page, view: next.view ?? place.view, title: next.title ?? place.title, scrollY: next.scrollY ?? next.y, heading: next.heading ?? -1, selection: "" };
     onOutline?.(outline);
     onPlace?.(place);
@@ -276,7 +277,7 @@
     } else if (m.type === "cards") {
       takeCards(m.cards, m.acted, m.loading);
     } else if (m.type === "focus") {
-      onCardFocus(m.id, m.how);
+      onCardFocus(m.id, m.how, m.after);
     } else if (m.type === "units") {
       units = m.units.items.length ? m.units : null;
       unitImages = [];
@@ -527,7 +528,7 @@
 
   function resetCards() {
     clearTimeout(cardsTimer);
-    pageCards = NO_CARDS; settled = NO_CARDS; inCard = new Map(); subject = { kind: "page" }; scrollCard = ""; usedInLoad = false; judgedLoad = -1; fresh = {};
+    pageCards = NO_CARDS; settled = NO_CARDS; inCard = new Map(); subject = { kind: "page" }; scrollCard = ""; movedAt = 0; usedInLoad = false; judgedLoad = -1; fresh = {};
     units = null; unitImages = []; pins = []; marginDraft = null; optimistic = {};
   }
   // Whether the reader has used the page since it loaded (the page says so with its cards): from
@@ -562,20 +563,30 @@
   const marginShown = $derived(standard && marginOpen);
   /** The card the reader is on: the margin's when it is reading one, else the one the page is at. */
   const currentCard = () => (marginShown && tab === "reading" && subject.kind === "card" ? subject.id : scrollCard);
-  function onCardFocus(id: string, how: "scroll" | "click" | "open") {
+  // The app's own moves of the page are numbered, and the page says which of them it had carried
+  // out when it reports where the reader is. A scroll the page reported before it carried out the
+  // latest move is about where the page WAS: it must not pull the margin back from what the
+  // reader has just asked to read. A move the page never received (it was reloading) stops
+  // counting after STALE_MS, so the margin cannot stop following for good.
+  const STALE_MS = 4000;
+  let moves = 0, movedAt = 0;
+  const staleScroll = (after: number) => after < moves && performance.now() - movedAt < STALE_MS;
+  function onCardFocus(id: string, how: "scroll" | "click" | "open", after = 0) {
     if (how === "scroll") scrollCard = id;
     if (how === "open") { openMargin("reading"); subject = { kind: "card", id }; return; }
     // A comment being written keeps the margin where it is.
-    if (marginDraft || (how === "scroll" && !follow)) return;
+    if (marginDraft || (how === "scroll" && (!follow || staleScroll(after)))) return;
     subject = id ? { kind: "card", id } : { kind: "page" };
   }
   /** Read this, and take the page to it. */
   function goSubject(next: Subject) {
     openMargin("reading");
     subject = next;
-    if (next.kind === "card") kit({ type: "focus", id: next.id, reveal: true, flash: true });
-    else if (next.kind === "section") { if (pageCards.kit) kit({ type: "view", view: `#${next.id}`, quiet: true }); }
-    else post({ type: "scroll", y: 0, quiet: true });
+    if (next.kind === "section" && !pageCards.kit) return;
+    const move = ++moves; movedAt = performance.now();
+    if (next.kind === "card") post({ type: "kit", event: { type: "focus", id: next.id, reveal: true, flash: true }, move });
+    else if (next.kind === "section") post({ type: "kit", event: { type: "view", view: `#${next.id}`, quiet: true }, move });
+    else post({ type: "scroll", y: 0, quiet: true, move });
   }
   // The page marks the card the margin is reading.
   $effect(() => {

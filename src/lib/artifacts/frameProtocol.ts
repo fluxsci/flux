@@ -35,7 +35,8 @@ export type FrameMessage =
   /** `loading`: the page's loading screen is still up. `acted`: the reader has used the page since the last report. */
   | { type: "cards"; cards: PageCards; loading: boolean; acted: boolean }
   /** The card the reader is at (the page scrolled to it), pressed in, or asked to read ("" = none). */
-  | { type: "focus"; id: string; how: "scroll" | "click" | "open" }
+  /** `after`: the number of the app's last own move the page had carried out when it said this (0: none). */
+  | { type: "focus"; id: string; how: "scroll" | "click" | "open"; after: number }
   /** Units picked in a plot (a synapse, a trial), as the page describes them. */
   | { type: "units"; units: UnitSelection }
   /** The small plots of the one unit picked, drawn by the page. */
@@ -139,8 +140,9 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
     case "focus": {
       const how = d.how;
       if (how !== "scroll" && how !== "click" && how !== "open") return null;
-      if (d.id === "") return how === "scroll" ? { type: "focus", id: "", how } : null;
-      return typeof d.id === "string" && CARD_ID.test(d.id) ? { type: "focus", id: d.id, how } : null;
+      const after = typeof d.after === "number" && Number.isSafeInteger(d.after) && d.after >= 0 ? d.after : 0;
+      if (d.id === "") return how === "scroll" ? { type: "focus", id: "", how, after } : null;
+      return typeof d.id === "string" && CARD_ID.test(d.id) ? { type: "focus", id: d.id, how, after } : null;
     }
     case "units": {
       const units = parseUnits(d);

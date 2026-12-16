@@ -732,7 +732,7 @@ export function artifactBridge() {
       if (Math.abs(scroller().scrollTop - y) > 2) restoreTimer = setInterval(go, 100);
       // The app took the page somewhere for a reason of its own (the reader asked to read the
       // page as a whole): where that leaves the reading line is not the reader moving on.
-      if (d.quiet === true) scrollCard = cardAtLine();
+      if (d.quiet === true) { scrollCard = noteLine(); carried(d.move); }
     } else if (d.type === "jump" && typeof d.index === "number") {
       stopRestore();
       var h = headings[d.index];
@@ -772,7 +772,7 @@ export function artifactBridge() {
       // The app sent the page to a card, or to a section the margin is to read as a whole: where
       // that leaves the reading line is not the reader moving on. (A view from a link is: the
       // margin goes to the card it lands on.)
-      if (reveal || (ev.type === "view" && ev.quiet === true)) scrollCard = cardAtLine();
+      if (reveal || (ev.type === "view" && ev.quiet === true)) { scrollCard = noteLine(); carried(d.move); }
     } else if (d.type === "keys") {
       plainKeys = d.on === true;
     } else if (d.type === "where") {
@@ -882,12 +882,24 @@ export function artifactBridge() {
     }
     return below || above;
   };
+  // The app numbers each move it makes of its own accord (`move`), and a report of where the
+  // reader is says which of them the page had carried out (`after`). A report that was already
+  // on its way when the app moved the page is then known to be about where the page WAS.
+  var moved = 0;
+  var carried = function (n) { if (typeof n === "number" && n >= 0 && n < 1e15 && Math.floor(n) === n) moved = n; };
+  // Where the page was scrolled to when the card at the reading line was last read.
+  var lineY = -1;
+  var noteLine = function () { lineY = scroller().scrollTop; return cardAtLine(); };
   var readFocus = function (quiet) {
     if (!cardEls.length) return;
-    var id = cardAtLine();
+    // A size change is not the reader moving on, unless the page has also been scrolled since the
+    // line was last read. Then it is the reader's scroll that moved the line, and its own event,
+    // still on its way, would find the card already noted and say nothing: the scroll would be lost.
+    if (quiet === true && scroller().scrollTop !== lineY) quiet = false;
+    var id = noteLine();
     if (id === scrollCard) return;
     scrollCard = id;
-    if (quiet !== true) post("focus", { id: id, how: "scroll" });
+    if (quiet !== true) post("focus", { id: id, how: "scroll", after: moved });
   };
   // The reader scrolling moves the reading line onto another card: the app is told. The frame
   // changing size (the tray or the margin opening, the window) moves it too, and that is not the

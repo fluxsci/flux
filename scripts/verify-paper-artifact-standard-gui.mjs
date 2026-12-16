@@ -110,6 +110,12 @@ try {
   await page.waitForSelector('.amargin [data-reading-section="s-size"]');
   r = await page.$eval(".amargin .reading", (m) => ({ title: m.querySelector(".title").textContent, means: m.querySelector('[data-note="means"] .prose')?.textContent.slice(0, 40), rows: [...m.querySelectorAll("[data-card-row]")].map((e) => e.dataset.cardRow) }));
   h.eq([r.title, r.means, r.rows], ["2 What sets its size", "Within a unit, sleep scales the response", ["c-amp-base", "c-state-pairs"]], "the section, read as a whole: what its plots say together, and the plots");
+  // A report of a scroll that was already on its way when the reader asked for the section (the
+  // page said it before it had carried out that move) is about where the page WAS. It must not
+  // pull the margin back to a plot. Said here as the page says it, with the move it comes after.
+  await frame().evaluate(() => window.parent.postMessage({ fluxArtifact: 1, type: "focus", id: "c-mean-trace", how: "scroll", after: 0 }, "*"));
+  await sleep(250);
+  h.eq(await page.evaluate(() => [!!document.querySelector('.amargin [data-reading-section="s-size"]'), document.querySelector(".amargin")?.dataset.marginCard ?? ""]), [true, ""], "a scroll the page reported before it was sent to the section does not pull the margin back to a plot");
   await page.click(".amargin .reading .where");
   await page.waitForSelector(".amargin [data-reading-page]");
   r = await page.$eval(".amargin .reading", (m) => ({ title: m.querySelector(".title").textContent, rows: [...m.querySelectorAll("[data-card-row]")].map((e) => `${e.dataset.cardRow}:${e.querySelector(".dot").dataset.status}`) }));

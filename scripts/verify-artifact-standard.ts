@@ -155,7 +155,9 @@ h.section("C. The frame messages");
 const msg = (m: Record<string, unknown>) => parseFrameMessage({ fluxArtifact: 1, ...m });
 h.eq(msg({ type: "cards", ...raw, loading: true, acted: 1 }), { type: "cards", cards, loading: true, acted: false }, "cards: parsed through the model; `loading` and `acted` are true only when they are");
 h.eq([msg({ type: "focus", id: "c-one", how: "click" }), msg({ type: "focus", id: "", how: "scroll" }), msg({ type: "focus", id: "", how: "click" }), msg({ type: "focus", id: "c one", how: "scroll" }), msg({ type: "focus", id: "c-one", how: "hover" })],
-  [{ type: "focus", id: "c-one", how: "click" }, { type: "focus", id: "", how: "scroll" }, null, null, null], "focus: a card by scroll, click or its own key; no card only by scrolling off them");
+  [{ type: "focus", id: "c-one", how: "click", after: 0 }, { type: "focus", id: "", how: "scroll", after: 0 }, null, null, null], "focus: a card by scroll, click or its own key; no card only by scrolling off them");
+h.eq([msg({ type: "focus", id: "c-one", how: "scroll", after: 7 }), msg({ type: "focus", id: "c-one", how: "scroll", after: -1 }), msg({ type: "focus", id: "c-one", how: "scroll", after: "7" }), msg({ type: "focus", id: "c-one", how: "scroll", after: 1.5 })].map((m) => m && m.type === "focus" ? m.after : null),
+  [7, 0, 0, 0], "focus says which of the app's own moves the page had carried out; anything that is not a whole number from 0 counts as none");
 h.eq([msg({ type: "ask", card: "c-one", text: "  split\n by depth " }), msg({ type: "ask", card: "<b>", text: "x" }), msg({ type: "ask", card: "c-one", text: " " })], [{ type: "ask", card: "c-one", text: "split by depth" }, { type: "ask", card: "", text: "x" }, null], "ask: a request on a card, in one line; empty is nothing");
 h.eq([msg({ type: "snapshot", id: "c-one", images: [{ src: png, w: 10, h: 10 }] })?.type, msg({ type: "snapshot", id: "nope!", images: [] }), msg({ type: "compact", on: "yes" }), msg({ type: "compact", on: true })], ["snapshot", null, { type: "compact", on: false }, { type: "compact", on: true }], "snapshot and compact");
 h.eq([msg({ type: "viewed", view: "?a=1#c-one", ok: true }), msg({ type: "viewed", view: "https://x", ok: true }), msg({ type: "rect", id: "c-one", rect: { x: 1, y: 2, w: 3, h: 4 } })?.type, msg({ type: "rect", id: "c-one", rect: { x: "1" } })], [{ type: "viewed", view: "?a=1#c-one", ok: true }, null, "rect", null], "viewed and rect");
@@ -307,12 +309,37 @@ try {
     { "c-mean-trace": ["Accepted"], "c-unit-heat": ["Changed", "Codex is on it"], "c-amp-base": ["New", "2 comments", "Doubted"], "c-state-pairs": [] }, "each card wears what the reader needs to know: new or changed, who is on it, its comments, their verdict");
   // The card the margin reads, and results only.
   await clear();
-  await kitEvent({ type: "focus", id: "c-amp-base", reveal: true, flash: true });
+  await send({ type: "kit", event: { type: "focus", id: "c-amp-base", reveal: true, flash: true }, move: 7 });
   await until(() => frame().evaluate(() => document.getElementById("c-amp-base")!.hasAttribute("data-af-focus") && document.getElementById("c-amp-base")!.getBoundingClientRect().top < 200), "the page goes to the card");
   await sleep(250);
   h.eq((await msgs("focus")).filter((m) => m.how === "scroll").length, 0, "being sent to a card is not the reader scrolling to it: the page does not answer back");
   await frame().evaluate(() => document.getElementById("c-unit-heat")!.scrollIntoView({ block: "start" }));
-  h.eq((await until(async () => (await msgs("focus")).at(-1), "scrolling reports the card at the reading line")), { type: "focus", id: "c-unit-heat", how: "scroll" }, "scrolling reports the card at the reading line");
+  h.eq((await until(async () => (await msgs("focus")).at(-1), "scrolling reports the card at the reading line")), { type: "focus", id: "c-unit-heat", how: "scroll", after: 7 }, "scrolling reports the card at the reading line, and says it comes after the move the app numbered 7");
+  // A size change is read quietly (the tray opening is not the reader moving on). One that is
+  // read between a scroll and that scroll's own event must not note the new card silently: the
+  // event would then find nothing to say and the reader's scroll would be lost.
+  await clear();
+  // The size change's read is due 70 ms after it. The scroll is made in the frame just before
+  // that read, after that frame's scroll events have gone out, so its own event waits for the
+  // next frame and the read comes first. (A frame that comes too late for that is tried again;
+  // and the page is first left alone for a moment, so no earlier read is still waiting its turn.)
+  // (Given as text: the page has none of the helpers a compiled function would lean on.)
+  await frame().evaluate(`new Promise(function (resolve) {
+    function attempt() {
+      var t0 = performance.now();
+      window.dispatchEvent(new Event("resize"));
+      function tick() {
+        var dt = performance.now() - t0;
+        if (dt < 56) return void requestAnimationFrame(tick);
+        if (dt > 67) return void setTimeout(attempt, 120);
+        document.getElementById("c-mean-trace").scrollIntoView({ block: "start" });
+        resolve();
+      }
+      requestAnimationFrame(tick);
+    }
+    setTimeout(attempt, 120);
+  })`);
+  h.eq((await until(async () => (await msgs("focus")).at(-1), "a scroll that lands while a size change is being read")), { type: "focus", id: "c-mean-trace", how: "scroll", after: 7 }, "a scroll that lands while a size change is being read is still reported");
   await kitEvent({ type: "compact", on: true });
   await until(() => frame().evaluate(() => document.documentElement.hasAttribute("data-af-compact")), "results only");
   h.eq(await frame().evaluate(() => { const c = document.getElementById("c-unit-heat")!; return [...[".af-title", ".af-result", ".af-plot", ".af-controls"].map((s) => !!c.querySelector(s)?.getClientRects().length), c.getBoundingClientRect().height < 120]; }), [true, true, false, false, true], "results only: a card is its title and its one sentence");
