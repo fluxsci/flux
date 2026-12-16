@@ -35,8 +35,9 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const h = harness("verify-artifact-standard");
 const read = (rel: string) => fs.readFileSync(path.join(repo, rel), "utf8");
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "flux-artifact-standard-")));
-// Preferences are read from the machine config: keep this run off the real one.
-process.env.HOME = scratch; process.env.XDG_CONFIG_HOME = path.join(scratch, "config");
+// Preferences are read from the machine config: keep this run off the real one, on every
+// platform (Windows reads APPDATA, not XDG_CONFIG_HOME).
+process.env.HOME = scratch; process.env.XDG_CONFIG_HOME = process.env.APPDATA = path.join(scratch, "config");
 process.env.FLUX_CHROME = CHROME;
 const core = await import("../flux-core/artifactStandard");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -232,10 +233,13 @@ fs.mkdirSync(path.join(project, "artifacts", "group"), { recursive: true });
 fs.cpSync(made, path.join(project, "artifacts", "study"), { recursive: true });
 fs.writeFileSync(path.join(project, "artifacts", "group", "old.html"), "<title>An old report</title>");
 fs.cpSync(plainDir, path.join(linked, "reports"), { recursive: true });
-fs.mkdirSync(path.join(scratch, "config", "flux"), { recursive: true });
-fs.writeFileSync(path.join(scratch, "config", "flux", "preferences.json"), JSON.stringify({ schemaVersion: "1", artifactDirs: { [project]: linked } }));
+// Where Flux itself looks for the preferences on this platform (electron/fluxPaths.cjs).
+const prefsFile = path.join((await import("../electron/fluxPaths.cjs")).default.userDataDir(), "preferences.json");
+h.ok(prefsFile.startsWith(scratch + path.sep), "the preferences this run writes are inside its scratch folder");
+fs.mkdirSync(path.dirname(prefsFile), { recursive: true });
+fs.writeFileSync(prefsFile, JSON.stringify({ schemaVersion: "1", artifactDirs: { [project]: linked } }));
 const listing = await core.listProjectArtifacts(project);
-h.eq(listing.artifacts.map((a) => `${a.folder}:${a.ref.startsWith("/") ? path.relative(scratch, a.ref) : a.ref}:${a.standard ? "standard" : "plain"}`), ["project:artifacts/group/old.html:plain", "project:artifacts/study/index.html:standard", "linked:linked/reports/report.html:plain"], "the project's artifacts and the linked folder's, each with the path a comment names and whether it is built to the standard");
+h.eq(listing.artifacts.map((a) => `${a.folder}:${path.isAbsolute(a.ref) ? path.relative(scratch, a.ref).split(path.sep).join("/") : a.ref}:${a.standard ? "standard" : "plain"}`), ["project:artifacts/group/old.html:plain", "project:artifacts/study/index.html:standard", "linked:linked/reports/report.html:plain"], "the project's artifacts and the linked folder's, each with the path a comment names and whether it is built to the standard");
 
 // ---------------------------------------------------------------------------------------------
 h.section("E. The kit and the bridge in a browser");
