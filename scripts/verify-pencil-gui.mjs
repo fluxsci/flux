@@ -124,12 +124,26 @@ try {
 
   const client = await page.createCDPSession();
   const pen = (type, dx, dy, force) => client.send("Input.dispatchMouseEvent", {
-    type, x: x + dx, y: y + dy, button: "left", buttons: force ? 1 : 0,
+    type, x: x + dx, y: y + dy, button: type === "mouseMoved" && !force ? "none" : "left", buttons: force ? 1 : 0,
     clickCount: type === "mouseMoved" ? 0 : 1, pointerType: "pen", force,
   });
+  await pen("mouseMoved", 45, -40, 0);
+  const penHover = await cursor(x + 45, y - 40);
+  assert.match(penHover, /11 11, crosshair$/, "pen hover takes over from the mouse");
   await pen("mousePressed", 45, -40, 0.3);
   await pen("mouseMoved", 95, 10, 0.7);
+  // Check the actual cursor hit surface. Capture can route the events to
+  // a different element while the platform selects the cursor under the tip.
+  const contact = await cursor(x + 95, y + 10);
+  assert.match(contact, /11 11, crosshair$/, "contact over artwork keeps the crosshair");
+  assert.notEqual(contact, penHover, "the arms contract during contact");
   await pen("mouseReleased", 150, 45, 0);
+  await frame();
+  assert.equal(await page.$eval(".pencil-preview", c => getComputedStyle(c).pointerEvents), "none");
+  await pen("mouseMoved", 148, 5, 0);
+  assert.match(await cursor(x + 148, y + 5), /11 11, crosshair$/, "hover after lift");
+  await page.mouse.move(x + 170, y + 23);
+  assert.match(await cursor(x + 170, y + 23), /11 11, crosshair$/, "mouse handoff");
   assert.equal((await state()).count, one.count + 2);
   const penId = (await state()).last.id;
   await tool("pencil");

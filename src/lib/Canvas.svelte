@@ -84,7 +84,7 @@
   import { resolveTargets } from "./plot/tree";
   import { xrayHover, type XrayHoverTarget } from "./xray/hoverHook";
   import { cursorPress } from "./cursor/cursorPress";
-  import { pencilCursor, pencilCursorHover } from "./cursor/pencilCursor";
+  import { pencilCursor } from "./cursor/pencilCursor";
   import { PencilPreview } from "./interact/pencilPreview";
   import { pencilStyle, pencilSession, pencilMenuOpen } from "./interact/pencilState";
   import type { PencilStyle } from "./interact/pencil";
@@ -5664,7 +5664,9 @@
 <div
   class="canvas-host"
   use:cursorPress={hostCursor}
-  use:pencilCursorHover={pencilActive && !spaceDown}
+  class:ink-cursor={pencilActive && !spaceDown}
+  style:--cursor-pencil-light={frame ? null : pencilCursor("light")}
+  style:--cursor-pencil-dark={frame ? null : pencilCursor("dark")}
   use:canvasAnnotationTargets
   class:frame
   bind:this={hostEl}
@@ -6420,6 +6422,18 @@
   .frame-resize-handle.corner { fill: var(--c-bg); stroke: var(--c-accent); stroke-width: 1.5; }
 
   .scene-clip { position: absolute; inset: 0; }
+  /* Chromium chooses the native tablet cursor before dispatching pointerover.
+     Resolve it during hit testing, on the hovered leaf only. Switching the
+     container name invalidates the query's consumers, not every plot node
+     as a descendant selector or an inherited variable flip would. */
+  .ink-cursor { container-name: pencil; }
+  .scene-svg :global(.cursor-on-light) { --cursor-pencil: var(--cursor-pencil-light); }
+  .canvas-host:not(.frame), .scene-svg :global(.cursor-on-dark) { --cursor-pencil: var(--cursor-pencil-dark); }
+  @container pencil style(--cursor-pencil: var(--cursor-pencil-dark)) {
+    .scene-svg :global(:is(path, rect, ellipse, circle, line, polyline, polygon, image, use, text, tspan):hover) {
+      cursor: var(--cursor-pencil);
+    }
+  }
   .pencil-preview { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .pencil-preview + .overlay-svg .guide-hit { pointer-events: none; }
   /* Never inline: snapshots serialize the DOM without component CSS, so

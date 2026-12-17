@@ -935,8 +935,9 @@ Persistence invariants (all machine-checked — do not weaken):
   path stored as `d`, with nodes materialized on edit. `store.commitPencil` is the one
   append-only exception to snapshot history. It records the detached path and owning
   figure, invalidates that figure, and never runs for Slide or a companion transaction.
-  A change that also mutates existing elements must use normal history. The cursor overrides
-  only the hit leaf, preserving the plot cursor firewall. Run `--group pencil` for geometry,
+  A change that also mutates existing elements must use normal history. Set the cursor on
+  the paper and hovered leaf only. While the host holds capture, the preview takes hits
+  so the platform also sees the pressed cursor over arbitrary artwork. Run `--group pencil` for geometry,
   interleaved undo, real pointer input, rendering and save/export checks.
 - **Figure selection and direct manipulation:** pass the selection Set explicitly into legacy
   reactive blocks; function-hidden store reads do not create Svelte dependencies. The shared
@@ -5408,6 +5409,11 @@ days (probe geometry like `width` instead).
   `application-x-executable` cog. Packaged builds ship an entry (electron-builder, `linux.icon`);
   dev runs need `npm run install:desktop-entry`. macOS ignores `BrowserWindow.icon` on any
   backend — the Dock takes `app.dock.setIcon()` or the bundle's `.icns`.
+- **Wayland tablet cursors have a separate protocol from the mouse.** Chromium 150's
+  `WaylandTabletTool::ProximityIn` forces the default arrow. Chromium 160 sends custom
+  cursor bitmaps to the pen. Neither a DOM cursor assertion nor a simulated CDP pen
+  exercises this boundary. Check `zwp_tablet_tool_v2.set_cursor` during proximity, contact
+  and lift on a private Wayland display. A software crosshair would leave the arrow visible.
 - **On macOS a Ctrl+click is a SECONDARY click** — Chrome fires `contextmenu` and no `click`
   at all, so a Ctrl-modified click chord is dead there. Any such chord must accept
   `metaKey` too (⌘+click) and its gate must press the platform's key
@@ -14586,3 +14592,6 @@ The docs name Lighttable without a link until its repository exists.
 
 ### 2026-12-17 — Freehand drawing in Figure (Codex, `codex/figure-pencil`)
 **Work:** Added Pencil with an adaptive crosshair, a compact F menu and temporary Select. Documented the append-only history entry and preview boundary in §4 and added the `pencil` verification group.
+
+### 2026-12-17 — Keep the Pencil crosshair through tablet contact (Codex, `codex/figure-pencil`)
+**Work:** Kept the native cursor on the drawing surface during capture, added mouse/pen handoff checks and documented Wayland's separate tablet cursor channel. A simulated tablet on a private Wayland display reproduced the default arrow and verified the fixed runtime's cursor bitmaps.

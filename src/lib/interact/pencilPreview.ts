@@ -13,7 +13,7 @@ export interface PencilFrame {
   zoom: number;
 }
 
-/** One transparent, non-interactive canvas mounted only with Pencil. Paint the
+/** One transparent preview canvas mounted only with Pencil. Paint the
  *  new samples immediately. Neither a move nor a coalesced sample measures
  *  layout, invalidates the scene, or replays the stroke from its beginning. */
 export class PencilPreview {
@@ -46,6 +46,11 @@ export class PencilPreview {
     const ctx = this.ctx;
     this.held = true;
     this.frame = frame;
+    // Pointer capture routes input to the host, but Chromium can still pick
+    // the native pen cursor from the artwork under the tip. For the duration
+    // of capture make this existing layer the hit surface. It inherits the
+    // host's pressed crosshair without updating individual plot nodes.
+    this.canvas.style.pointerEvents = "auto";
     const x = (event.clientX - frame.left - frame.x) / frame.zoom;
     const y = (event.clientY - frame.top - frame.y) / frame.zoom;
     this.points.push({ x, y });
@@ -120,6 +125,7 @@ export class PencilPreview {
   /** Also used for cancellation and when the committed path has mounted. */
   clear(): void {
     if (!this.held) return;
+    this.canvas.style.pointerEvents = "";
     this.ctx.restore();
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.frame = null;
