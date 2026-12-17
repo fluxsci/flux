@@ -22,6 +22,7 @@
   import { openFigureMeta } from "./figure/metadataState";
   import { clampZoom } from "./interact/zoomLimits";
   import ViewAsToggle from "./ViewAsToggle.svelte";
+  import { pencilMenuOpen, pencilSession } from "./interact/pencilState";
 
   // Slide-migration: the same toolbar serves both editors; only the mode title
   // differs (subtly accented in Slide mode — the sanctioned differentiator).
@@ -38,6 +39,16 @@
     { id: "arrow", label: "Arrow", key: "Shift+L" },
     { id: "pen", label: "Pen", key: "P" },
   ];
+  if (!slideMode) tools.push({ id: "pencil", label: "Pencil", key: "Shift+P" });
+
+  function chooseTool(id: Tool) {
+    if (id === "pencil" && $activeTool === id) {
+      pencilMenuOpen.set(true);
+      return;
+    }
+    pencilSession.selecting = false;
+    activeTool.set(id);
+  }
 
   function setZoom(z: number) {
     viewport.update((v) => ({ ...v, zoom: z }));
@@ -62,12 +73,12 @@
 
   <div class="sep"></div>
 
-  <div class="group tools">
+  <div class="group tools" class:figure-tools={!slideMode}>
     {#each tools as t}
       <button
         class:active={$activeTool === t.id}
-        title={`${t.label} (${t.key})`}
-        on:click={() => activeTool.set(t.id)}>{t.label}<kbd>{t.key}</kbd></button
+        title={t.id === "pencil" ? "Pencil (Shift+P) · F for ink settings · Hold E to select · Space to pan" : `${t.label} (${t.key})`}
+        on:click={() => chooseTool(t.id)}>{t.label}<kbd>{t.key}</kbd></button
       >
     {/each}
   </div>
@@ -190,6 +201,13 @@
   kbd { margin-left: 6px; color: var(--c-tx-muted); }
   button.active kbd { color: var(--c-accent); }
   .gear { padding: 0 6px; font-size: 13px; }
+  @container (max-width: 1710px) {
+    .figure-tools button { padding: 0 5px; gap: 3px; }
+    .figure-tools kbd { margin-left: 1px; }
+  }
+  @container (max-width: 1570px) {
+    .figure-tools kbd { display: none; }
+  }
   @media (max-width: 1100px) {
     .toolbar { gap: 4px; padding: 3px 6px; }
     .toolbar button { padding: 0 6px; }

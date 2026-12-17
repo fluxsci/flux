@@ -79,6 +79,7 @@ import { copySelectedPlotPath } from "./figure/commands";
 import { figurePlacement } from "./figure/placement";
 import { fluximgLiveUnavailable, holdLiveKeys, liveKeyOwner, openFluximgLive } from "./fluximg/live/session";
 import { tiffAsk } from "./fluximg/tiffAsk";
+import { isPencilSelectKey, pencilMenuOpen, pencilSession } from "./interact/pencilState";
 
 let clipboard: Element[] = [];
 // Group defs snapshotted with the copy (chains of the copied elements), so a
@@ -769,7 +770,7 @@ function widenPartsToFamily() {
  */
 export function editorOverlayOwnsKeys(): boolean {
   return (
-    get(fluxFigMenuOpen) ||
+    get(fluxFigMenuOpen) || get(pencilMenuOpen) ||
     get(settingsOpen) ||
     get(helpOpen) ||
     get(xrayOpen) ||
@@ -887,8 +888,35 @@ export function handleKey(e: KeyboardEvent) {
     inspectorHidden.update((v) => !v);
     return;
   }
-  if (typing || e.isComposing) return;
+  // The Pencil popup forwards E from a focused width/opacity slider. Its
+  // hex field and every other editor still own text input.
+  if (e.isComposing || (typing && !(isPencilSelectKey(e) && owner?.matches('.pencil-menu input[type="range"]')))) return;
   if (handleAlignArrangeKey(e)) return;
+
+  if (!mod && !e.altKey && e.shiftKey && e.code === "KeyP" && storeTenant() === "figure") {
+    e.preventDefault();
+    if (!e.repeat) activeTool.set("pencil");
+    return;
+  }
+  if (get(activeTool) === "pencil") {
+    if (pencilSession.drawing && e.key !== "Escape") {
+      // The active pointer owns its stroke, including its colour and width.
+      if (!mod || e.code === "KeyZ") { e.preventDefault(); return; }
+    }
+    if (isPencilSelectKey(e)) {
+      e.preventDefault();
+      if (!e.repeat) {
+        pencilSession.selecting = true;
+        activeTool.set("select");
+      }
+      return;
+    }
+    if (!mod && !e.altKey && !e.shiftKey && e.code === "KeyF") {
+      e.preventDefault();
+      if (!e.repeat) pencilMenuOpen.set(true);
+      return;
+    }
+  }
 
   if (!mod && !e.altKey && e.code === "KeyA" && !e.shiftKey) {
     e.preventDefault();

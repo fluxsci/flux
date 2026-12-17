@@ -929,6 +929,15 @@ Persistence invariants (all machine-checked — do not weaken):
   nested operations compose into the outer edit. If persistence already captured a preview,
   cancellation remains dirty and schedules the restored state for a trailing save. NumberField
   timers settle their captured target on target switch/destroy rather than joining another edit.
+- **Figure Pencil** (Shift+P, F for ink, hold E for Select) captures one pointer. Keep its
+  samples in `interact/pencilPreview.ts` and off the reactive graph. On release
+  `interact/pencil.ts` fits the centreline. `ops.addPencilPath` creates an ordinary open
+  path stored as `d`, with nodes materialized on edit. `store.commitPencil` is the one
+  append-only exception to snapshot history. It records the detached path and owning
+  figure, invalidates that figure, and never runs for Slide or a companion transaction.
+  A change that also mutates existing elements must use normal history. The cursor overrides
+  only the hit leaf, preserving the plot cursor firewall. Run `--group pencil` for geometry,
+  interleaved undo, real pointer input, rendering and save/export checks.
 - **Figure selection and direct manipulation:** pass the selection Set explicitly into legacy
   reactive blocks; function-hidden store reads do not create Svelte dependencies. The shared
   `selectionTargets.ts` resolves visibility, ancestor locks and capability exclusions. A mixed
@@ -14574,3 +14583,6 @@ The docs name Lighttable without a link until its repository exists.
 - **Prove a race check fails without the fix, and find out why when it does not.** The first bridge check passed with the fix off three runs in four: an earlier read was still waiting its turn and swallowed the size change. Leaving the page alone for 120 ms first made it fail five runs in five without the fix. To order a timer before a scroll's own event, scroll inside `requestAnimationFrame` (that frame's scroll events have already gone out, so the event waits a frame, 16.7 ms) with the timer due in the next few milliseconds.
 - **A function given to `frame.evaluate` from a `tsx` script must not declare named functions inside it.** The compiler wraps them in a helper (`__name`) the page does not have. Give the snippet as text.
 **Gates:** `verify-artifact-standard.ts` 146 (two more: `after` in the parsed report, and the scroll that lands while a size change is being read), `verify-paper-artifact-standard-gui.mjs` 79 (one more: a scroll reported before the move does not pull the margin back). Each new check fails with its fix switched off.
+
+### 2026-12-17 — Freehand drawing in Figure (Codex, `codex/figure-pencil`)
+**Work:** Added Pencil with an adaptive crosshair, a compact F menu and temporary Select. Documented the append-only history entry and preview boundary in §4 and added the `pencil` verification group.

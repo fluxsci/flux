@@ -115,6 +115,9 @@ export const SECTIONS: ShortcutSection[] = [
           r("O", "Ellipse"),
           r("L / Shift+L", "Line / arrow"),
           r("P", "Pen (Enter or a double-click finishes, Esc drops the draft)"),
+          r("Shift+P", "Pencil (Figure) · draw freehand, tap for a dot"),
+          r("F", "With Pencil, set ink color, width, opacity and line style"),
+          r("Hold E", "Select temporarily while using Pencil · release to resume drawing"),
         ],
       },
       {

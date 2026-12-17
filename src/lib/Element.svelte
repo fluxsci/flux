@@ -222,6 +222,7 @@
       fill="none"
       stroke="transparent"
       stroke-width={Math.max(12, element.strokeWidth + 8)}
+      stroke-linecap={element.width === 1 && element.height === 1 && element.cap === "round" ? "round" : undefined}
     />
     <path
       d={pr.d}

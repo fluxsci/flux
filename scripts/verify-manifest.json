@@ -30,6 +30,8 @@
       "figenh-01-parity.ts",
       "figenh-01-path.ts",
       "verify-pen-snap.ts",
+      "verify-pencil.ts",
+      "verify-pencil-history.ts",
       "verify-primitives.ts",
       "figenh-02-parity.ts",
       "figenh-04-parity.ts",
@@ -640,6 +642,7 @@
       "verify-gallery-workflow.mjs",
       "verify-fmenu-surface.mjs",
       "verify-fmenu-look-gui.mjs",
+      "verify-pencil-gui.mjs",
       "verify-xray-multi-gui.mjs",
       "verify-xray-context-gui.mjs",
       "verify-render-optimizations.mjs",
@@ -895,6 +898,23 @@
     ]
   },
   "groups": {
+    "pencil": [
+      "verify-pencil.ts",
+      "verify-pencil-history.ts",
+      "verify-pencil-gui.mjs",
+      "figenh-01-parity.ts",
+      "figenh-01-path.ts",
+      "figenh-01-pen.ts",
+      "verify-pen-snap.ts",
+      "verify-undo-budget.ts",
+      "verify-cursor-policy.ts",
+      "verify-cursor-family.ts",
+      "verify-cursor-gui.mjs",
+      "verify-cursor-press.mjs",
+      "verify-annotate-chord-census.ts",
+      "verify-fmenu-look-gui.mjs",
+      "verify-fig-esc.mjs"
+    ],
     "paper-gate": [
       "verify-paper-nav.mjs",
       "verify-paper-vim.mjs",
@@ -1806,6 +1826,13 @@
   },
   "$pathMap-doc": "WS-7.6b: `run-verifies.mjs --changed` maps `git diff` files through these ORDERED entries (first glob match wins per file; matched `run` sets union; any unmatched file falls back to tier:pure). `self` = a changed verify script runs itself. tier:presence and tier:scale entries activate as those tiers land (unknown names warn + skip).",
   "pathMap": [
+    {
+      "$why": "Figure Pencil shares path geometry, history, menu anchoring, pointer capture and editor shortcuts.",
+      "glob": "{src/lib/interact/pencil*.ts,src/lib/cursor/pencilCursor.ts,src/lib/ui/menuPointer.ts,src/lib/PencilMenu.svelte}",
+      "run": [
+        "group:pencil"
+      ]
+    },
     {
       "$why": "Conversations with Flux AI about a paper are kept WITH the paper (FluxLib items/<key>/conversations.json) and shown on its highlights from every project (2026-11-19, owner). The model + agent-mirror gate and the Reader gate first, then every surface that feeds them (Annotate, Ask, the Inbox) or shows them (the Reader).",
       "glob": "{src/lib/references/{conversations,conversationsBridge}.ts,flux-core/conversations.ts,src/shell/inbox/paperConversations.ts}",
@@ -3564,6 +3591,7 @@
       "$why": "2026-09-25 the pure mutation core is proved headless by verify-ops (incl. moveElementsToFigure) and through the real drag by the cross-figure gate; the shared store/ops/Xray rule below keeps its slide-stash routing.",
       "glob": "src/lib/ops.ts",
       "run": [
+        "group:pencil",
         "verify-ops.ts",
         "verify-cross-figure-drag.mjs",
         "verify-color-field.mjs",
@@ -3575,6 +3603,7 @@
     {
       "glob": "src/lib/{store.ts,ops.ts,Xray.svelte,XrayNode.svelte}",
       "run": [
+        "group:pencil",
         "group:slide-stash",
         "tier:pure",
         "verify-plot-view-gui.mjs"
@@ -3703,6 +3732,7 @@
       "$why": "Dense navigation keeps all captured live artwork resident across deep folds; preserve the existing Canvas/zoom-proxy regression routes.",
       "glob": "{src/lib/Canvas.svelte,src/lib/interact/zoomProxy.ts}",
       "run": [
+        "group:pencil",
         "verify-cursor-family.ts",
         "verify-cursor-policy.ts",
         "verify-cursor-gui.mjs",
@@ -4326,6 +4356,7 @@
     {
       "glob": "src/lib/keyboard.ts",
       "run": [
+        "group:pencil",
         "verify-xray-context-gui.mjs",
         "verify-fig-order-gui.mjs",
         "verify-fig-namer.mjs",
@@ -6499,6 +6530,17 @@
       "exclusive": true,
       "coverage": "behavior"
     },
+    "verify-pencil-gui.mjs": {
+      "runtime": "tsx",
+      "prerequisites": [
+        "server"
+      ],
+      "externalNetwork": false,
+      "isolation": "scratch",
+      "timeoutMs": 180000,
+      "exclusive": true,
+      "coverage": "behavior"
+    },
     "verify-fmenu-look.ts": {
       "runtime": "tsx",
       "prerequisites": [],
@@ -7600,6 +7642,24 @@
       "coverage": "behavior"
     },
     "verify-pen-snap.ts": {
+      "runtime": "tsx",
+      "prerequisites": [],
+      "externalNetwork": false,
+      "isolation": "scratch",
+      "timeoutMs": 120000,
+      "exclusive": false,
+      "coverage": "behavior"
+    },
+    "verify-pencil.ts": {
+      "runtime": "tsx",
+      "prerequisites": [],
+      "externalNetwork": false,
+      "isolation": "scratch",
+      "timeoutMs": 120000,
+      "exclusive": false,
+      "coverage": "behavior"
+    },
+    "verify-pencil-history.ts": {
       "runtime": "tsx",
       "prerequisites": [],
       "externalNetwork": false,

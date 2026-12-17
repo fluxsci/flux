@@ -1,5 +1,6 @@
 import { writable, get } from "svelte/store";
-import type { Canvas, Element, Figure, Project, Viewport, Id } from "./types";
+import type { Canvas, Element, Figure, PathElement, Project, VectorNode, Viewport, Id } from "./types";
+import type { PencilStyle } from "./interact/pencil";
 import { FLEXOKI } from "./flexoki";
 import { settings } from "./settings";
 import { newId } from "./ids";
@@ -8,7 +9,7 @@ import { ensureFigureReferenceKeys } from "./project/figureIdentity";
 import { unitOf } from "./groups";
 import type { XrayTarget } from "./xray/buildXrayTree";
 // The light figure lifecycle only — the shell imports this store; ops (the whole editor core) is
-// bound late through ./editorLink for the two editor-only needs below.
+// bound late through ./editorLink for the editor-only needs below.
 import { BLANK_FIGURE, createFigure, duplicateFigure as duplicateFigureOp, deleteCanvas as deleteCanvasOp } from "./figureLifecycle";
 import { editorCore } from "./editorLink";
 import { storeTenant } from "./tenancy";
@@ -33,7 +34,8 @@ export type Tool =
   | "ellipse"
   | "line"
   | "arrow"
-  | "pen";
+  | "pen"
+  | "pencil";
 
 export const activeTool = writable<Tool>("select");
 
@@ -470,8 +472,12 @@ interface HistEntry {
    *  when no provider is registered (figure mode: byte-identical to before). */
   comp?: unknown;
 }
-const past: HistEntry[] = [];
-const future: HistEntry[] = [];
+// A Pencil lift is strictly a single append. Its inverse needs only the new
+// path, never a copy of every figure on every letter of a handwritten note.
+// All other edits (including subsequent edits to that path) keep snapshots.
+type HistoryStep = HistEntry | { pencil: PathElement; figureId: Id; bytes: number };
+const past: HistoryStep[] = [];
+const future: HistoryStep[] = [];
 const MAX_HISTORY = 200;
 // WS-5.5: cap history MEMORY, not just entry count — snapshots are cheap in CPU
 // (≤0.8ms at 1600 elements; plot bytes live outside the model) but 200 deep
@@ -506,7 +512,16 @@ function snapshot(p: Project): HistEntry {
   }
   return entry;
 }
-function restore(e: HistEntry) {
+function restore(e: HistoryStep, forward = false) {
+  if ("pencil" in e) {
+    const f = get(project).figures.find(fig => fig.id === e.figureId);
+    if (!f) return;
+    const at = f.elements.findIndex(el => el.id === e.pencil.id);
+    if (forward && at < 0) f.elements.push(structuredClone(e.pencil));
+    else if (!forward && at >= 0) f.elements.splice(at, 1);
+    publishPathChange(e.figureId);
+    return;
+  }
   e.snap.colorGroups = get(project).colorGroups;
   if (figureSourceHistory && storeTenant() === "figure" && acceptedFigureSourceSizes.size) {
     // Only assets present in the restored snapshot participate. Undoing an
@@ -543,14 +558,14 @@ export function registerHistoryCompanion(c: HistoryCompanion): () => void {
     if (companion === c) companion = null;
   };
 }
-function pushPast(e: HistEntry) {
+function pushPast(e: HistoryStep) {
   past.push(e);
   pastBytes += e.bytes;
   while (past.length > MAX_HISTORY || (pastBytes > HISTORY_BYTE_BUDGET && past.length > 1)) {
     pastBytes -= past.shift()!.bytes;
   }
 }
-function pushFuture(e: HistEntry) {
+function pushFuture(e: HistoryStep) {
   future.push(e);
   futureBytes += e.bytes;
   // future[0] is the farthest-forward redo — evicting it keeps the near redos.
@@ -598,11 +613,11 @@ dirty.subscribe(value => {
  * no-op edits. If a preview was saved meanwhile, restoring it is a new edit. */
 export interface GestureCheckpoint {
   readonly entry: HistEntry;
-  readonly redo: HistEntry[];
+  readonly redo: HistoryStep[];
   readonly dirty: boolean;
   readonly cleanEpoch: number;
   readonly persistenceEpoch: number;
-  readonly priorPast: HistEntry[];
+  readonly priorPast: HistoryStep[];
   readonly view: ReturnType<typeof captureView>;
 }
 let activeGesture: GestureCheckpoint | null = null;
@@ -672,6 +687,33 @@ export function commit(fn: (p: Project) => void) {
   runOwnedMutation(fn, { kind: "commit" });
 }
 
+function publishPathChange(figureId: Id) {
+  scopedNotify = true;
+  try { project.set(get(project)); }
+  finally { scopedNotify = false; }
+  figureRev.update(r => ({ ...r, [figureId]: (r[figureId] ?? 0) + 1 }));
+}
+
+/** One independent Figure edit at pen-up. A fresh, ungrouped path cannot
+ * drive an existing attachment. No preview, companion or adapter edits can
+ * join this history entry. The snapshot kept here must never go live. */
+export function commitPencil(figureId: Id, nodes: VectorNode[], style: PencilStyle): Id | null {
+  if (storeTenant() !== "figure" || companion || editorTransactionAdapter || mutationDepth) return null;
+  const p = get(project);
+  const f = p.figures.find(fig => fig.id === figureId);
+  if (!f) return null;
+  const id = editorCore().addPencilPath(p, figureId, nodes, style);
+  if (!id) return null;
+  const pencil = structuredClone(f.elements.at(-1) as PathElement);
+  activeGesture = null;
+  pushPast({ figureId, pencil, bytes: JSON.stringify(pencil).length + figureId.length });
+  clearFuture();
+  publishPathChange(figureId);
+  markEdited();
+  publishHistory();
+  return id;
+}
+
 export function mutate(fn: (p: Project) => void) {
   runOwnedMutation(fn, { kind: "mutate" });
   markEdited();
@@ -696,8 +738,9 @@ export function mutateDisplay(fn: (p: Project) => void) {
 export function undo() {
   activeGesture = null;
   if (!past.length) return;
-  pushFuture(snapshot(get(project)));
-  const e = past.pop()!;
+  const e = past.at(-1)!;
+  pushFuture("pencil" in e ? e : snapshot(get(project)));
+  past.pop();
   pastBytes -= e.bytes;
   restore(e);
   pruneSelection();
@@ -708,10 +751,11 @@ export function undo() {
 export function redo() {
   activeGesture = null;
   if (!future.length) return;
-  pushPast(snapshot(get(project)));
-  const e = future.pop()!;
+  const e = future.at(-1)!;
+  pushPast("pencil" in e ? e : snapshot(get(project)));
+  future.pop();
   futureBytes -= e.bytes;
-  restore(e);
+  restore(e, true);
   pruneSelection();
   markEdited();
   publishHistory();

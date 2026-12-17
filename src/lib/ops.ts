@@ -45,6 +45,7 @@ import { get as readStore } from "svelte/store";
 import { plotManifests } from "./plot/store";
 import { seriesColorPatch, seriesColorIssue, seriesPrimaryOf, legendSwatchesOf, swatchMirror } from "./plot/seriesColor";
 import { resizeFrame } from "./interact/frameResize";
+import { pencilDash, type PencilStyle } from "./interact/pencil";
 import { newId } from "./ids";
 import { ensureFigureReferenceKeys, mintFigureReferenceKey } from "./project/figureIdentity";
 import {
@@ -420,6 +421,12 @@ export interface AddPathOpts {
 export function addPath(p: Project, figId: Id, opts: AddPathOpts): Id | null {
   const f = figById(p, figId);
   if (!f || !opts.nodes?.length) return null;
+  const el = makePath(opts);
+  f.elements.push(el);
+  return el.id;
+}
+
+function makePath(opts: AddPathOpts, compact = false): PathElement {
   const el: PathElement = {
     type: "path",
     id: newId("path"),
@@ -433,9 +440,25 @@ export function addPath(p: Project, figId: Id, opts: AddPathOpts): Id | null {
     stroke: opts.stroke ?? "#222222",
     strokeWidth: opts.strokeWidth ?? 2,
     closed: !!opts.closed,
-    nodes: structuredClone(opts.nodes),
+    // refitPath moves x/y only. For a compact path, handles can be shared
+    // during this call because none of the nodes escape into the project.
+    nodes: compact ? opts.nodes.map(n => ({ ...n })) : structuredClone(opts.nodes),
   };
   refitPath(el); // normalize nodes, set width/height + d
+  if (compact) delete el.nodes;
+  return el;
+}
+
+/** Pencil's many short strokes stay cheap to snapshot. The existing d-only
+ *  path representation is editable: node editing materializes the handles
+ *  with pathToNodes on demand. Keep the full node data for ordinary Pen. */
+export function addPencilPath(p: Project, figId: Id, nodes: VectorNode[], style: PencilStyle): Id | null {
+  const f = figById(p, figId);
+  if (!f || nodes.length < 2) return null;
+  const el = makePath({ nodes, fill: "none", stroke: style.stroke, strokeWidth: style.strokeWidth }, true);
+  el.cap = "round";
+  if (style.dashed) el.dash = pencilDash(style.strokeWidth);
+  setChannelOpacity(el, "strokeOpacity", style.strokeOpacity);
   f.elements.push(el);
   return el.id;
 }

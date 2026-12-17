@@ -42,6 +42,7 @@
   import { selectionTargets } from "./interact/selectionTargets";
   import { buildMenuFields, groupFields, fieldRange, setDimensionBase, type Field } from "./interact/propertyMenu";
   import { anchorPanel, reanchorPanel, unionRects, type Rect, type Point } from "./ui/anchor";
+  import { menuPointer as pointer, menuPoint } from "./ui/menuPointer";
   import { WheelStepper, wheelDelta, wheelMultiplier } from "./interact/wheelLaw";
   import { project, selection, partSelection, partSelections } from "./store";
   import { plotManifests } from "./plot/store";
@@ -175,7 +176,6 @@
   // --- pointer + placement -----------------------------------------------------
   // The last pointer position is the anchor's second input; tracking it costs
   // one assignment per move (no reactivity).
-  const pointer = { x: -1, y: -1 };
   function onPointerMove(e: PointerEvent) {
     pointer.x = e.clientX;
     pointer.y = e.clientY;
@@ -215,7 +215,7 @@
     const size = { w: el.offsetWidth, h: el.offsetHeight };
     const vp = { w: window.innerWidth, h: window.innerHeight };
     openedAvoid = avoidRect();
-    openedPoint = pointer.x >= 0 ? { x: pointer.x, y: pointer.y } : null;
+    openedPoint = menuPoint();
     const r = anchorPanel({ avoid: openedAvoid, point: openedPoint, size, viewport: vp });
     pos = { x: r.x, y: r.y };
     placed = true;

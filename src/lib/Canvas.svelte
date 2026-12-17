@@ -36,6 +36,7 @@
     selectedFrameId,
     figureSelection,
     beginGesture,
+    commitPencil,
     rollbackGesture,
     finishGesture,
     type GestureCheckpoint,
@@ -83,6 +84,10 @@
   import { resolveTargets } from "./plot/tree";
   import { xrayHover, type XrayHoverTarget } from "./xray/hoverHook";
   import { cursorPress } from "./cursor/cursorPress";
+  import { pencilCursor, pencilCursorHover } from "./cursor/pencilCursor";
+  import { PencilPreview } from "./interact/pencilPreview";
+  import { pencilStyle, pencilSession, pencilMenuOpen } from "./interact/pencilState";
+  import type { PencilStyle } from "./interact/pencil";
   import { presentationViewport, basePresentationViewport, editorStashedElements, editorStashedParts, type EditorCanvasPresentation } from "./editorPresentation";
   import { applyTextLayout, blockLayout, plainWrapMatches, letterSpacing as textTracking } from "./text";
   import { remapRuns, normalizeRuns, elementFlags, rangeIsOn, rangeScript } from "./textRuns";
@@ -409,6 +414,63 @@
     if (!committed) {
       checkpoint = beginGesture();
       committed = true;
+    }
+  }
+
+  // Freehand is independent of the Pen tool's anchor/handle state machine.
+  // No sample enters a store, a Svelte binding or the scene while writing.
+  const ink: {
+    preview?: PencilPreview;
+    stroke?: { pointer: number; figure: Figure; style: PencilStyle; owner: Project };
+    recent?: { figId: string; id: string };
+  } = {};
+  $: pencilActive = !frame && paneActive && $activeTool === "pencil" && $storeTenantState === "figure";
+  function mountPencil(canvas: HTMLCanvasElement) {
+    ink.preview = new PencilPreview(canvas);
+    return { destroy() { abortStroke(); ink.preview?.destroy(); ink.preview = undefined; } };
+  }
+  function startStroke(e: PointerEvent, figure: Figure) {
+    e.stopPropagation();
+    if (!ink.preview || ink.stroke || gesture || e.button !== 0 || e.pointerType === "touch") return;
+    e.preventDefault();
+    lastDownEl = null;
+    const { left, top } = hostEl.getBoundingClientRect();
+    const { panX, panY, zoom } = $viewport;
+    hostEl.setPointerCapture(e.pointerId);
+    const style = { ...get(pencilStyle) };
+    ink.stroke = { pointer: e.pointerId, figure, owner: $project, style };
+    pencilSession.drawing = true;
+    ink.preview.start(e, { left, top, zoom, x: panX + figure.x * zoom, y: panY + figure.y * zoom,
+      width: figure.width, height: figure.height }, style);
+  }
+  function abortStroke() {
+    if (!ink.stroke) return false;
+    ink.stroke = undefined;
+    pencilSession.drawing = false;
+    ink.preview?.clear();
+    return true;
+  }
+  function endStroke(e: PointerEvent) {
+    const stroke = ink.stroke;
+    if (!stroke || stroke.pointer !== e.pointerId || !ink.preview) return;
+    const fig = stroke.figure;
+    if (!pencilActive || stroke.owner !== $project || fig.canvasId !== $activeCanvasId || !$project.figures.includes(fig)) {
+      abortStroke(); return;
+    }
+    const preview = ink.preview;
+    ink.stroke = undefined;
+    pencilSession.drawing = false;
+    try {
+      const nodes = preview.finish(e);
+      // Defer activating an atlas picture until release: never mount its
+      // plots underneath a moving tip. Admit the new path immediately.
+      if (fig.id !== $activeFigureId) activeFigureId.set(fig.id);
+      const id = commitPencil(fig.id, nodes, stroke.style);
+      if (id) ink.recent = { figId: fig.id, id };
+    } finally {
+      // Clear in the same paint as the vector takes over. A second contact
+      // in this turn has already cleared the old preview and owns the new one.
+      void tick().then(() => { if (!ink.stroke && ink.preview === preview) preview.clear(); });
     }
   }
 
@@ -839,6 +901,7 @@
       atlasWarmBox.w = { figId: fig.id, admitted: new Set(), parsed: new Set(), hidden: new Set(), candidates: els, press: p ?? { ...c, id: null }, running: false, perEl: 0.1, order: null, orderOf: null };
     } else atlasWarmBox.w.candidates = els;
     const w = atlasWarmBox.w;
+    if (ink.recent?.figId === fig.id) w.admitted.add(ink.recent.id);
     if (!w.running && els.some(el => !w.admitted.has(el.id))) { w.running = true; atlasWarmStep(w, true); }
     return els.filter(el => w.admitted.has(el.id));
   }
@@ -1969,6 +2032,7 @@
   // --- pan / zoom ---
   function onWheel(e: WheelEvent) {
     e.preventDefault();
+    if (ink.stroke) return;
     if ($alignArrange?.dragging) return;
     finishModelOrbit();
     keepSceneHot(); // promote in the same event turn the pan/zoom burst starts
@@ -1994,6 +2058,7 @@
   }
 
   function startPanIfNeeded(e: PointerEvent): boolean {
+    if (ink.stroke) { e.stopPropagation(); return true; }
     if ($alignArrange?.dragging) { e.preventDefault(); return true; }
     if (e.button === 1 || (spaceDown && e.button === 0) || $activeTool === "hand") {
       gesture = { kind: "pan", sx: e.clientX, sy: e.clientY, panX: $viewport.panX, panY: $viewport.panY };
@@ -2102,6 +2167,7 @@
     lastDownEl = null; // figure-background pointerdown (also the locked/tool fallthrough)
     pressTone = figureTone(fig);
     if (startPanIfNeeded(e)) return;
+    if (pencilActive) { startStroke(e, fig); return; }
     if (e.button === 0 && atlasIsPicture(fig.id) && ($activeTool === 'select' || $activeTool === 'scale')) {
       const hit = hitElementAt(fig, localPoint(e.clientX, e.clientY, fig), { selection: $selection, enteredGroupId: $enteredGroupId,
         plotBounds: el => { const cached = atlasPlotBounds.get(el.id); return cached?.source === JSON.stringify(el) ? cached.bounds : undefined; } });
@@ -2273,7 +2339,7 @@
     editMode = m;
   }
 
-  function finishPen(close: boolean) {
+  function finishPen(close: boolean, returnToSelect = true) {
     const figId = penFigId;
     if (penNodes.length >= 2 && figId) {
       const s = get(drawStyle);
@@ -2291,7 +2357,7 @@
         });
       });
       if (created) selectOnly(created);
-      activeTool.set("select");
+      if (returnToSelect) activeTool.set("select");
     }
     resetPenState();
   }
@@ -2900,6 +2966,11 @@
 
   // --- pointer down on an element ---
   function onElementDown(e: PointerEvent, el: Element, fig: Figure, fromRaster = false) {
+    if (pencilActive) {
+      pressTone = elementTone(el, el.type === "plot" ? $plotManifests[el.assetId] : null) ?? figureTone(fig);
+      if (!startPanIfNeeded(e)) startStroke(e, fig);
+      return;
+    }
     const preferredId = presentation?.preferredDragTargetId;
     if (preferredId && preferredId !== el.id && $selection.has(preferredId) && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
       const preferred = fig.elements.find(item => item.id === preferredId);
@@ -3624,6 +3695,11 @@
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (ink.stroke) {
+      if (ink.stroke.pointer === e.pointerId) ink.preview?.move(e);
+      return;
+    }
+    if (pencilActive && !gesture && !guideDrag) return;
     const figNode = (e.target as globalThis.Element | null)?.closest?.('[data-annotation-figure]');
     const frameId = figNode?.getAttribute('data-annotation-figure') ?? null;
     hoverFrameId = !gesture && frameId && atlasIsPicture(frameId) ? frameId : null;
@@ -3998,6 +4074,7 @@
   }
 
   function onPointerUp(e: PointerEvent) {
+    if (ink.stroke) { endStroke(e); return; }
     // End a ruler-guide drag (modal — no Gesture).
     if (guideDrag) {
       finishGuideDrag(e);
@@ -4308,6 +4385,7 @@
    *  (one beginGesture entry) → roll that back. The eventual pointerup finds
    *  gesture === null and no-ops; capture releases implicitly with it. */
   function cancelGesture(): boolean {
+    if (abortStroke()) return true;
     if (!gesture && !guideDrag && !nodeDrag && !bendDrag && !penDrag) return false;
     if (penDrag) resetPenState();
     const nodeBaseline = nodeDrag?.orig ?? bendDrag?.orig;
@@ -4350,7 +4428,12 @@
     const t = e.target as HTMLElement;
     const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable;
     if (get(alignArrange)) { spaceDown = false; return; }
-    if (e.code === "Space" && !spaceDown && !typing) spaceDown = true;
+    if (e.code === "Space" && !typing) {
+      // Pan even just after clicking the Pencil button. A Space keyup on
+      // that still-focused button would otherwise open its menu as well.
+      if (pencilActive && t.closest?.(".toolbar .tools")) e.preventDefault();
+      if (!spaceDown) spaceDown = true;
+    }
     if (e.key === "Alt") altDown = true; // caliper (measure) mode
     if ((e.key === "Alt" || e.key === "Shift") && gesture) replayLastMove(e); // modifiers apply at once mid-gesture
     if (e.key === "Control") ctrlDown = true; // bend affordance in node-edit
@@ -4440,7 +4523,20 @@
       }
     }
   }
+  // Releasing E halfway through a move must finish that move, not cancel
+  // it by changing tools. Return before the next press in every other case.
+  let resumePencil = false;
+  function releaseSelect() {
+    if (frame || !paneActive || !pencilSession.selecting) return;
+    pencilSession.selecting = false;
+    resumePencil = true;
+  }
+  $: if (resumePencil && !gesture && !guideDrag && !nodeDrag && !bendDrag) {
+    resumePencil = false;
+    if ($activeTool === "select" && !frame && paneActive) activeTool.set("pencil");
+  }
   function onKeyUp(e: KeyboardEvent) {
+    if (e.code === "KeyE") releaseSelect();
     if (e.code === "Space") spaceDown = false;
     if ((e.key === "Alt" || e.key === "Shift") && gesture) replayLastMove(e); // modifiers apply at once mid-gesture
     if (e.key === "Alt") altDown = false;
@@ -4453,6 +4549,8 @@
   }
   function onWinBlur() {
     cancelGesture();
+    releaseSelect();
+    endPress();
     spaceDown = false;
     altDown = false; // don't leave the caliper stuck on if focus leaves mid-hold
     ctrlDown = false;
@@ -4462,11 +4560,19 @@
   let prevTool = $activeTool;
   $: if ($activeTool !== prevTool) {
     cancelGesture();
-    if (prevTool === "pen" && penNodes.length >= 2) finishPen(false);
+    if (prevTool === "pen" && penNodes.length >= 2) finishPen(false, $activeTool !== "pencil");
     else if (prevTool === "pen") resetPenState();
     // A toolbar tool pick while node-editing (keyboard can't — it yields)
     // leaves the mode; sub-modes and drafts reset with it.
     if (editPathId && $activeTool !== "select") exitNodeEdit();
+    if (prevTool === "pencil") pencilMenuOpen.set(false);
+    if ($activeTool !== "select") pencilSession.selecting = false;
+    if ($activeTool === "pencil") {
+      hoverId.set(null);
+      hoverFrameId = null;
+      partHover = null;
+      if ($selection.size || $selectedFrameId || $enteredGroupId || $figureSelection.size) clearSelection();
+    }
     prevTool = $activeTool;
   }
 
@@ -4478,6 +4584,7 @@
   let lastDownEl: { id: string; t: number } | null = null;
 
   function onDblClick(e: MouseEvent) {
+    if (pencilActive) return;
     // Chromium pointerdown.detail is zero even for the second click. Remove
     // only that exactly coincident, handle-free terminal click before finish;
     // intentional short segments (and curved coincident nodes) survive.
@@ -5342,6 +5449,7 @@
       ? "grabbing"
       : spaceDown || $activeTool === "hand"
         ? "grab"
+        : pencilActive ? pencilCursor(pressing ? pressTone : "dark", pressing)
         : $activeTool === "text"
           ? "text"
           : gesture?.kind === "resize" || gesture?.kind === "figresize"
@@ -5556,6 +5664,7 @@
 <div
   class="canvas-host"
   use:cursorPress={hostCursor}
+  use:pencilCursorHover={pencilActive && !spaceDown}
   use:canvasAnnotationTargets
   class:frame
   bind:this={hostEl}
@@ -5572,8 +5681,8 @@
   on:pointerdown={onCanvasDown}
   on:pointermove={onPointerMove}
   on:pointerup={onPointerUp}
-  on:pointercancel={() => cancelGesture()}
-  on:lostpointercapture={() => cancelGesture()}
+  on:pointercancel={(e) => { if (!ink.stroke || ink.stroke.pointer === e.pointerId) cancelGesture(); }}
+  on:lostpointercapture={(e) => { if (!ink.stroke || ink.stroke.pointer === e.pointerId) cancelGesture(); }}
   on:pointerleave={() => {
     hoverId.set(null);
     hoverFrameId = null;
@@ -5626,6 +5735,7 @@
               width={bounds.w}
               height={bounds.h}
               fill={fig.background}
+              pointer-events={pencilActive ? "all" : undefined}
               on:pointerdown={(e) => onFigureDown(e, fig)}
             />
             <clipPath id={`clip-${fig.id}`}>
@@ -5635,7 +5745,7 @@
               <path class="grid" d={gridD} clip-path={`url(#clip-${fig.id})`} />
             {/if}
             <g clip-path={`url(#clip-${fig.id})`}>
-              {#if fig.elements.length === 0 && !atlasIsPicture(fig.id)}
+              {#if fig.elements.length === 0 && !atlasIsPicture(fig.id) && !pencilActive}
                 <!-- Empty-figure affordance: point at the three import paths. Constant
                      screen size (÷renderZoom — NEVER live zoom inside the scene, P6;
                      like .figure-label); pointer-events:none so it never blocks canvas
@@ -5759,6 +5869,9 @@
     ></div>
   {/if}
   </div>
+  {#if pencilActive}
+    <canvas aria-hidden="true" class="pencil-preview" use:mountPencil style:filter={viewAsFilter($viewAs)}></canvas>
+  {/if}
   <!-- OVERLAY: screen-space, cheap; all live interaction chrome + previews -->
   <svg class="overlay-svg" xmlns="http://www.w3.org/2000/svg">
     {#if hoverFrame}
@@ -5903,7 +6016,7 @@
     {/if}
 
     <!-- selection box + handles (hidden during node-edit — nodes stand in) -->
-    {#if lineEndsScreen && !editingInfo && !editPathId}
+    {#if lineEndsScreen && !editingInfo && !editPathId && !pencilActive}
       <!-- Figma parity: a single selected line gets its two ENDPOINT handles
            (drag one to pivot about the other) — no bbox, no rotate handle
            (endpoints subsume rotation; the bbox degenerates for h/v lines). -->
@@ -5926,7 +6039,7 @@
         r="5"
         on:pointerdown={(e) => onLineEndDown(e, 2)}
       />
-    {:else if selChrome && !editingInfo && !editPathId && !fluximgLiveItem}
+    {:else if selChrome && !editingInfo && !editPathId && !fluximgLiveItem && !pencilActive}
       <g class="sel-chrome" class:cursor-on-light={chromeToneNow === "light"} class:cursor-on-dark={chromeToneNow === "dark"} use:chromeDrive={selChromeTransform}>
       <rect class="sel-box" x={selChrome.x} y={selChrome.y} width={selChrome.w} height={selChrome.h} fill="none" />
       {#if !selLocked}
@@ -6307,6 +6420,8 @@
   .frame-resize-handle.corner { fill: var(--c-bg); stroke: var(--c-accent); stroke-width: 1.5; }
 
   .scene-clip { position: absolute; inset: 0; }
+  .pencil-preview { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .pencil-preview + .overlay-svg .guide-hit { pointer-events: none; }
   /* Never inline: snapshots serialize the DOM without component CSS, so
      parked artwork still reaches the zoom raster. */
   .parked { display: none; }

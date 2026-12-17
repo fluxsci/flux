@@ -29,6 +29,10 @@
   import FigureDeletionDialog from "../../../lib/FigureDeletionDialog.svelte";
   import FigureCatalog from "../../../lib/FigureCatalog.svelte";
   import FluxFigMenu from "../../../lib/FluxFigMenu.svelte";
+  import PencilMenu from "../../../lib/PencilMenu.svelte";
+  import { pencilMenuOpen, pencilSession } from "../../../lib/interact/pencilState";
+  import { menuPoint } from "../../../lib/ui/menuPointer";
+  import { activeTool } from "../../../lib/store";
   import Xray from "../../../lib/Xray.svelte";
   import PlotImporter from "../../../lib/PlotImporter.svelte";
   import DissectOverlay from "../../../lib/dissect/DissectOverlay.svelte";
@@ -187,6 +191,8 @@
     return () => {
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("paste", onPaste);
+      pencilMenuOpen.set(false);
+      pencilSession.selecting = false;
     };
   });
 
@@ -254,7 +260,12 @@
     if (ready) void autosave.flush();
     autosave.dispose();
     unregFlush();
-    if (--figureModeMounts === 0 && ready) embeddedProjectRoot.set(null);
+    if (--figureModeMounts === 0) {
+      if (ready) embeddedProjectRoot.set(null);
+      pencilMenuOpen.set(false);
+      pencilSession.selecting = false;
+      if (get(activeTool) === "pencil") activeTool.set("select");
+    }
   });
 </script>
 
@@ -301,6 +312,9 @@
     {/if}
   </div>
   <FluxFigMenu />
+  {#if focused && $pencilMenuOpen && $activeTool === "pencil"}
+    <PencilMenu point={menuPoint()} close={() => pencilMenuOpen.set(false)} />
+  {/if}
   <Xray />
   <PlotImporter {active} allowModels />
   <DissectOverlay />
